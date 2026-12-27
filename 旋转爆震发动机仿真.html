@@ -72,6 +72,20 @@
 
     <!-- 右：控制 + 数据 -->
     <div class="card">
+      <h3>一键调优（同源代理模型 · 多目标）</h3>
+      <div class="note" style="font-size:11px;margin-top:2px;color:#9fb4d8">
+        复用本页 <code>updateSpinModel</code> / <code>updateVortex</code> / <code>updateStats</code> 同源公式做确定性坐标下降寻优；
+        <b>代理最优 ≠ CFD / 试验最优</b>。
+      </div>
+      <div class="btns" style="margin-top:6px">
+        <button class="opt" data-goal="thrust">🚀 推力最大化</button>
+        <button class="opt" data-goal="eff">⚡ 效率最大化</button>
+        <button class="opt" data-goal="balance">⚖️ 综合最优</button>
+        <button class="opt" data-goal="stable">🛡 稳定单波</button>
+      </div>
+      <div class="btns"><button id="btnOptUndo">↩ 还原调优前参数</button></div>
+      <div class="note" id="optInfo" style="font-size:11px;margin-top:4px;color:#ffd9a0">点击目标按钮，自动搜索并应用最优参数组合。</div>
+
       <h3>控制参数</h3>
       <div class="row"><label>爆震波数量</label><input id="waves" type="range" min="1" max="8" step="1" value="2"><span class="val" id="wavesV">2</span></div>
       <div class="row"><label>波旋转速度</label><input id="wspd" type="range" min="0.2" max="3" step="0.05" value="1"><span class="val" id="wspdV">1.0×</span></div>
@@ -118,12 +132,22 @@
       <div class="btns"><button id="btnAesthetic">✨ 元宝图美学 · HSV 彩带</button></div>
       <div class="note" id="bandInfo" style="font-size:11px;margin-top:4px;color:#ffd9a0"></div>
 
+      <h3 style="margin-top:12px">圆周阵列入气口（独立于紫缝出口）</h3>
+      <div class="note" style="font-size:11px;margin-top:2px;color:#7dffd0">
+        显隐由下方图层 <b>圆周阵列入气口</b> 独立控制，与紫色缝出口互不影响；调任意入口参数会自动点亮。
+      </div>
       <div class="row"><label>入口数量</label><input id="inN" type="range" min="1" max="24" step="1" value="12"><span class="val" id="inNV">12</span></div>
       <div class="row"><label>入口环位置</label><input id="inPsi" type="range" min="-3.14" max="0" step="0.02" value="-1.57"><span class="val" id="inPsiV">-1.57</span></div>
+      <div class="row"><label>入口开口宽度</label><input id="inArc" type="range" min="0.15" max="0.9" step="0.05" value="0.5"><span class="val" id="inArcV">50% 节距</span></div>
       <div class="row"><label>入流切入角</label><input id="inAng" type="range" min="0" max="90" step="1" value="32"><span class="val" id="inAngV">32°</span></div>
       <div class="btns">
+        <button class="inletPos on" data-psi="-1.57">正顶</button>
+        <button class="inletPos" data-psi="-0.79">上斜</button>
+        <button class="inletPos" data-psi="-2.36">内上</button>
+        <button class="inletPos" data-psi="-3.14">紫缝同层</button>
+      </div>
+      <div class="btns">
         <button id="btnOptAng">自动最优切入角</button>
-        <button id="btnTopIn">入口置于正顶</button>
       </div>
       <div class="note" id="inletInfo" style="font-size:11px;margin-top:6px"></div>
 
@@ -177,11 +201,12 @@
       <div class="btns toggles">
         <label><input type="checkbox" id="tTorus" checked> 内环壁（环体）</label>
         <label><input type="checkbox" id="tCone" checked> 中心反流锥</label>
-        <label><input type="checkbox" id="tSlot" checked> 赤道缝</label>
+        <label><input type="checkbox" id="tSlot" checked> 紫色缝出口</label>
+        <label><input type="checkbox" id="tInlet" checked> 圆周阵列入气口</label>
         <label><input type="checkbox" id="tVort" checked> 外包裹涡环</label>
       </div>
       <div class="note" style="font-size:11px;margin-top:4px;color:#9fb4d8">
-        上面 4 项为<b>结构线</b>图层；下面为<b>能量/流动</b>图层（默认开启紫缝下喷火与套娃涡环，便于直接观察套娃包络；点「只看结构线」可清场）。
+        上面 5 项为<b>结构线</b>图层（紫色缝出口与圆周阵列入气口可各自独立显隐）；下面为<b>能量/流动</b>图层（默认开启紫缝下喷火与套娃涡环，便于直接观察套娃包络；点「只看结构线」可清场）。
       </div>
       <div class="btns toggles" style="margin-top:6px">
         <label><input type="checkbox" id="tFire" checked> 紫缝下喷火</label>
@@ -220,6 +245,7 @@
 
       <div class="note">
         <b>读图说明：</b>暖色亮带是沿环向旋转的爆震波锋；<b>黄色扭带</b>沿原涡环内壁螺旋缠绕（默认开启，可在图层中开关）。
+        <b>紫色缝出口</b>（排气）与<b>青绿圆周阵列入气口</b>（进气）为两个独立图层，可各自显隐；入气口支持正顶 / 上斜 / 内上 / 紫缝同层四种位置模式，以及数量、开口宽度、切入角与喷注时序。
         贴内壁的青绿涡带与涡环核心、入口同源（r = R−r+vortR），不再脱离内壁。
         高温燃气从内壁<b>紫色赤道缝</b>沿中心锥面向下喷火，汇集到锥顶后折转向下、在下方卷吸上卷，
         依次卷起<b>中环、大环</b>：子午截面圆盘严格嵌套（大环 ⊃ 中环 ⊃ 小环，判据 dist+a<sub>内</sub>+gap ≤ a<sub>外</sub>），
@@ -291,8 +317,8 @@ const P={
   // ---- ③b 紫缝下喷火 + 俄罗斯套娃式多级环套环涡环（可视化设想）----
   fireP:1.2, nestN:12, nestSpread:1.0,
   bandSets:3, bandN:12, bandTwist:1.35, hueSpan:1.0, hueShift:0,
-  // ---- ④ 顶面入口阵列：位置 / 角度 / 数量 ----
-  inletPsi:-1.57, inletAng:32, inletN:12,
+  // ---- ④ 圆周阵列入气口阵列：位置 / 角度 / 数量 / 开口宽度 / 独立显隐 ----
+  inletPsi:-1.57, inletAng:32, inletN:12, inArc:0.5, inlet:true,
   // ---- ⑤ 喷注时序（新增）----
   injMode:'sync',        // sync=同步 | seq=顺序追波 | counter=反向追波 | alt=交替 | rand=随机
   duty:0.55,             // 占空比（每个入口的喷射持续相位比例）
@@ -693,7 +719,7 @@ function drawCone(){
 
 function drawSlot(){
   if(!P.slot) return;
-  // (a) 内壁缝：开在环面"内赤道"（最小半径 R-r 处，v=π），与锥底面同轴同心。
+  // (a) 内壁紫缝：开在环面"内赤道"（最小半径 R-r 处，v=π），与锥底面同轴同心。
   //     气流由此径向向内甩出，落到锥面 → 这才是正确的开缝位置（此前误开在底面 v=3π/2）。
   ctx.strokeStyle='rgba(176,124,255,0.95)'; ctx.lineWidth=3;
   ctx.beginPath();
@@ -703,10 +729,13 @@ function drawSlot(){
   }
   ctx.stroke();
   ctx.strokeStyle='rgba(176,124,255,0.22)'; ctx.lineWidth=9; ctx.stroke();
+}
 
-  // (b) 涡环顶面：N 个入口绕中心轴做圆周阵列（每个入口是一小段切向开口）
+// (b) 圆周阵列入气口：独立于紫缝出口，可单独显隐 / 调位置 / 开口宽度 / 数量 / 切入角 / 时序
+function drawInletArray(){
+  if(!P.inlet) return;
   const N=Math.max(1,Math.round(P.inletN));
-  const arc=TAU/N*0.5;                 // 每个入口占的方位角宽度
+  const arc=TAU/N*Math.max(0.05,Math.min(0.95,P.inArc));  // 开口占单片节距比例，绝不搭接
   for(let k=0;k<N;k++){
     const th0=k/N*TAU;
     ctx.strokeStyle='rgba(74,255,208,0.95)'; ctx.lineWidth=2.6;
@@ -718,7 +747,7 @@ function drawSlot(){
     }
     ctx.stroke();
     // 入口切向箭头：显示该入口的注入方向，亮度=当前喷射门控（直观看到"轮流/同步"）
-    const g = P.slot ? inletGate(k,N) : 0;
+    const g = inletGate(k,N);
     const a=inletPoint(th0), t=inletTangent(th0);
     const L=0.16*P.vortR*4;
     const p0=project(a), p1=project({x:a.x+t.x*L, y:a.y+t.y*L, z:a.z+t.z*L});
@@ -735,7 +764,8 @@ function drawSlot(){
   const lab=project(inletPoint(0));
   ctx.fillStyle='rgba(74,255,208,0.95)'; ctx.font='11px system-ui';
   const nOpen=Math.round(jetGate*N);
-  ctx.fillText(`顶面入口 ×${N} · 喷射中 ${nOpen}`, lab.x+10, lab.y-6);
+  const posName = P.inletPsi <= -3.05 ? '紫缝同层' : (P.inletPsi >= -1.0 ? '上斜' : (P.inletPsi <= -2.0 ? '内上' : '正顶'));
+  ctx.fillText(`圆周入气口 ×${N}（${posName}）· 喷射中 ${nOpen}`, lab.x+10, lab.y-6);
 }
 
 // ---- 喷注时序：返回第 i 个入口在当前相位的喷射门控 0..1 ----
@@ -1513,6 +1543,7 @@ function draw(){
   if(P.blade)              drawBlades();
   if(P.mob)                drawMobius();
   if(P.inj)                drawInjectors();
+  if(P.inlet)              drawInletArray();   // 入气口轮廓置顶：任意位置都不被发光层遮盖
 }
 function drawCut(){ // 简单剖面遮罩示意
   ctx.fillStyle='rgba(7,11,24,0.55)';
@@ -1606,8 +1637,9 @@ function updateStats(){
   const ia=P.inletAng*Math.PI/180;      // 入流切入角（弧度）
   const ii=document.getElementById('inletInfo');
   const topFactor=Math.max(0,Math.sin(-P.inletPsi));
-  ii.innerHTML=`${P.inletN|0} 个入口绕中心轴<b>圆周阵列</b>分布在涡环顶面（位置相位 ${P.inletPsi.toFixed(2)} rad，${
-    topFactor>0.95?'正处于截面正顶':(topFactor>0.5?'偏离正顶':'已接近侧面，注入效率下降')}）；
+  ii.innerHTML=`${P.inletN|0} 个入气口绕中心轴<b>圆周阵列</b>分布（位置相位 ${P.inletPsi.toFixed(2)} rad，${
+    P.inletPsi<=-3.05?'与紫色缝同层（内赤道）':(topFactor>0.95?'正处于截面正顶':(topFactor>0.5?'偏离正顶':'已接近侧面，注入效率下降'))}），
+    每口开口 <b>${Math.round(P.inArc*100)}% 节距</b>；
     入流切入角 <b>${P.inletAng}°</b> → 环量建立效率 <b>${(Math.max(0,Math.cos(ia))*100).toFixed(0)}%</b>
     （0°=纯切向最优，90°=径直冲入、涡量相互抵消）；入口数越多，环量注入越均匀。`;
 
@@ -1656,6 +1688,11 @@ function ensureBladeLayer(){
   P.blade=true;
   const el=document.getElementById('tBlade'); if(el) el.checked=true;
 }
+function ensureInletLayer(){
+  if(P.inlet) return;
+  P.inlet=true;
+  const el=document.getElementById('tInlet'); if(el) el.checked=true;
+}
 bindRange('blades','blades',null,ensureBladeLayer);
 bindRange('twist','twist',x=>x.toFixed(1),ensureBladeLayer);
 bindRange('bladeArc','bladeArc',x=>Math.round(x*100)+'% 节距',ensureBladeLayer);
@@ -1665,10 +1702,11 @@ bindRange('coneR','coneR',x=>x.toFixed(2));
 bindRange('slotP','slotP',x=>x.toFixed(1)+'×');
 bindRange('vortS','vortS',x=>x.toFixed(1)+'×');
 bindRange('vortR','vortR',x=>x.toFixed(2));
-bindRange('inN','inletN',x=>String(x|0));
-bindRange('inPsi','inletPsi',x=>x.toFixed(2));
-bindRange('inAng','inletAng',x=>x.toFixed(0)+'°');
-bindRange('duty','duty',x=>x.toFixed(2));
+bindRange('inN','inletN',x=>String(x|0),ensureInletLayer);
+bindRange('inPsi','inletPsi',x=>x.toFixed(2),ensureInletLayer);
+bindRange('inArc','inArc',x=>Math.round(x*100)+'% 节距',ensureInletLayer);
+bindRange('inAng','inletAng',x=>x.toFixed(0)+'°',ensureInletLayer);
+bindRange('duty','duty',x=>x.toFixed(2),ensureInletLayer);
 bindRange('injSync','injSync',x=>x.toFixed(2));
 bindRange('feedP','feedP',x=>x.toFixed(1)+'×');
 bindRange('gamma','gamma',x=>x.toFixed(2));
@@ -1727,7 +1765,7 @@ function bindChk(id,key){const el=document.getElementById(id);if(!el)return;cons
 bindChk('tMob','mob');bindChk('tBlade','blade');bindChk('tPart','part');bindChk('tCut','cut');
 bindChk('tCone','cone');bindChk('tSlot','slot');bindChk('tVort','vort');
 bindChk('tTorus','showTorus');bindChk('tFlame','flame');bindChk('tJet','jet');bindChk('tInj','inj');
-bindChk('tFire','fire');bindChk('tNest','nest');
+bindChk('tFire','fire');bindChk('tNest','nest');bindChk('tInlet','inlet');
 
 document.getElementById('btnPause').addEventListener('click',function(){
   P.paused=!P.paused;this.textContent=P.paused?'▶ 播放':'⏸ 暂停';if(!P.paused)last=performance.now();
@@ -1747,9 +1785,10 @@ document.getElementById('btnAutoPQ').addEventListener('click',function(){
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{
   P.injMode=b.dataset.m;
   document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on', x.dataset.m===P.injMode));
+  ensureInletLayer();
 }));
 // ---- 图层预设：只留结构线 / 全开能量层 ----
-const LAYER_CHKS=['tTorus','tCone','tSlot','tVort','tFire','tNest','tFlame','tPart','tJet','tBlade','tMob','tInj'];
+const LAYER_CHKS=['tTorus','tCone','tSlot','tInlet','tVort','tFire','tNest','tFlame','tPart','tJet','tBlade','tMob','tInj'];
 function setLayers(map){
   LAYER_CHKS.forEach(id=>{
     if(!(id in map)) return;
@@ -1761,23 +1800,30 @@ function setLayers(map){
   document.getElementById('btnAllFlow').classList.toggle('on', map.tFlame && map.tPart && map.tJet && map.tFire && map.tNest);
 }
 document.getElementById('btnStruct').addEventListener('click',()=>{
-  setLayers({tTorus:1,tCone:1,tSlot:1,tVort:1, tFire:0,tNest:0,tFlame:0,tPart:0,tJet:0,tBlade:0,tMob:0,tInj:0});
+  setLayers({tTorus:1,tCone:1,tSlot:1,tInlet:1,tVort:1, tFire:0,tNest:0,tFlame:0,tPart:0,tJet:0,tBlade:0,tMob:0,tInj:0});
 });
 document.getElementById('btnAllFlow').addEventListener('click',()=>{
-  setLayers({tTorus:1,tCone:1,tSlot:1,tVort:1, tFire:1,tNest:1,tFlame:1,tPart:1,tJet:1,tBlade:1,tMob:1,tInj:1});
+  setLayers({tTorus:1,tCone:1,tSlot:1,tInlet:1,tVort:1, tFire:1,tNest:1,tFlame:1,tPart:1,tJet:1,tBlade:1,tMob:1,tInj:1});
 });
 document.getElementById('btnOptAng').addEventListener('click',function(){
   // 最优切入角：使入流方向与锥面下洗方向夹角最小（动量损失最小、环量建立最快）
   P.inletAng=optimalAngle();
   document.getElementById('inAng').value=P.inletAng;
   document.getElementById('inAngV').textContent=P.inletAng+'°';
+  ensureInletLayer();
   this.classList.add('on');
 });
-document.getElementById('btnTopIn').addEventListener('click',function(){
-  P.inletPsi=-Math.PI/2;   // 涡环截面正顶
+// 入口位置模式按钮组：与 inPsi 滑条双向同步，覆盖正顶→紫缝同层（-π = 内赤道缝平面）
+function syncInletPosBtns(){
+  document.querySelectorAll('.inletPos').forEach(b=>b.classList.toggle('on', Math.abs(+b.dataset.psi - P.inletPsi) < 0.03));
+}
+document.querySelectorAll('.inletPos').forEach(b=>b.addEventListener('click',function(){
+  P.inletPsi=+this.dataset.psi;
   document.getElementById('inPsi').value=P.inletPsi;
   document.getElementById('inPsiV').textContent=P.inletPsi.toFixed(2);
-});
+  ensureInletLayer(); syncInletPosBtns();
+}));
+document.getElementById('inPsi').addEventListener('input',syncInletPosBtns);
 document.getElementById('btnReset').addEventListener('click',()=>{camTilt=-0.20;camYaw=0.0;fitCam();});
 // ---- 旋流方向按钮 ----
 const bCW=document.getElementById('dirCW'), bCCW=document.getElementById('dirCCW');
@@ -1810,7 +1856,7 @@ document.getElementById('btnNest').addEventListener('click',function(){
   setRange('fireP',1.4,x=>x.toFixed(1)+'×');
   setRange('nestN',12,x=>String(x|0)+' 层');
   setRange('nestSpread',1.0,x=>x.toFixed(2));
-  setChk('tFire',true); setChk('tNest',true); setChk('tSlot',true); setChk('tCone',true); setChk('tVort',true);
+  setChk('tFire',true); setChk('tNest',true); setChk('tSlot',true); setChk('tInlet',true); setChk('tCone',true); setChk('tVort',true);
   fitCam(); this.classList.add('on');
 });
 document.getElementById('btnAesthetic').addEventListener('click',function(){
@@ -1822,12 +1868,163 @@ document.getElementById('btnAesthetic').addEventListener('click',function(){
   setRange('fireP',1.2,x=>x.toFixed(1)+'×');
   setRange('nestN',12,x=>String(x|0)+' 层');
   setChk('tFire',true); setChk('tNest',true); setChk('tFlame',true); setChk('tVort',true);
-  setChk('tSlot',true); setChk('tCone',true);
+  setChk('tSlot',true); setChk('tInlet',true); setChk('tCone',true);
+  setRange('inArc',0.5,x=>Math.round(x*100)+'% 节距');
+  setRange('inPsi',-1.57,x=>x.toFixed(2)); syncInletPosBtns();
   fitCam(); this.classList.add('on');
 });
 
+// ============ 一键调优：同源唯象代理模型 + 确定性坐标下降（A6 声明目标/约束/可行域）============
+// 所有公式均直接复用页面既有的 updateSpinModel / updateVortex / updateStats，不自创物理；
+// 只优化进入这些公式的参数，避免引入死维度（A29③）。
+const OPT_SPACE={
+  waves:[1,2,3,4], swirl:[0.8,1.2,1.6,1.9,2.4], blades:[6,9,12,15],
+  slotP:[0.7,1.0,1.3,1.6], vortS:[0.7,0.9,1.2,1.6], feedP:[0.7,1.0,1.3],
+  inletN:[7,9,11,12,15,17], inletPsi:[-1.57,-1.20,-1.90,-2.36],
+  inletAng:[10,20,32,45], duty:[0.35,0.55,0.75],
+  injMode:['sync','seq','counter','alt'], ambP:[0.6,0.8,1.0,1.3],
+  swirlDecay:[0.15,0.35,0.55], viscosity:[0.15,0.30,0.50]
+};
+const OPT_LABEL={
+  thrust:'推力最大化', eff:'效率最大化', balance:'综合最优', stable:'稳定单波'
+};
+function seqEffOf(mode){
+  return (mode==='seq'||mode==='counter')?1.15:(mode==='sync')?0.9:(mode==='alt')?0.8:0.6;
+}
+// 稳态代理指标：与 updateSpinModel / updateVortex / updateStats 完全同源
+function proxyMetrics(c){
+  const S=Math.sign(c.waveDir*c.bladeTwist)||-1;
+  const a=Math.abs(c.swirl), wn=Math.abs(c.waves);
+  let coh,thr;
+  if(S<0){
+    coh=Math.max(0.12,1-Math.max(0,a-1.9)*0.55-(wn-1)*0.06);
+    thr=1+0.16*a/(1+0.35*a)+0.05*(wn>1?1:0);
+  } else {
+    coh=Math.max(0.05,1-a*0.42-(wn-1)*0.10);
+    thr=1-0.13*a/(1+0.5*a);
+  }
+  if(c.blades<1) coh*=0.75;
+  const amp=0.55+0.45*coh, sh=P.wsharp*(0.6+0.8*coh);
+  let s=0,n=24;
+  for(let i=0;i<n;i++){
+    const u=i/n*TAU; let w=0;
+    for(let m=0;m<wn;m++){
+      const d=Math.abs(((u-m/wn*TAU+Math.PI)%TAU)-Math.PI);
+      w+=amp*Math.exp(-(d*d)*sh*6);
+    }
+    s+=Math.min(1,w);
+  }
+  const wAvg=s/n;
+  const pgr=(1.3+wAvg*0.6)*(S<0?1+0.08*a:1-0.06*a);
+  const ia=c.inletAng*Math.PI/180;
+  const etaAng=Math.max(0,Math.cos(ia)), etaPos=Math.max(0,Math.sin(-c.inletPsi));
+  const seqEff=seqEffOf(c.injMode);
+  const dutyEff=Math.max(0,1-Math.abs(c.duty-0.55)*1.1);
+  const nFac=Math.min(1,0.5+0.5*c.inletN/12);
+  const parityFac=(c.inletN%2===1)?1.12:0.94;
+  const ambF=Math.max(0.35,2-c.ambP);
+  const feed=c.vortS*c.slotP*c.feedP*(0.5+0.5*coh)*(0.75+0.25*P.fireP)
+    *etaAng*etaPos*seqEff*dutyEff*nFac*parityFac*ambF;
+  const decay=c.swirlDecay*(0.4+0.6*c.viscosity);
+  // A13：decay→0 时分子 feed 不趋 0 ⇒ 只能按物理上限 1.6 饱和截断，不可补点
+  const Gamma=decay>1e-9?Math.min(1.6,feed*0.55/decay):1.6;
+  const wrap=Math.min(100,Gamma/1.2*100);
+  const eff=pgr*20+wrap*0.35+seqEff*25-12*Math.max(0,c.feedP-1);
+  return {coh,thr,pgr,Gamma,wrap,eff,seqEff,etaAng,etaPos};
+}
+function scoreProxy(c,goal){
+  const m=proxyMetrics(c);
+  const stabPen=60*Math.max(0,0.60-m.coh)+40*Math.max(0,0.30-m.etaPos);
+  const thrustScore=(m.thr-1)*100+0.30*m.coh*100+0.15*m.wrap;
+  const effScore=m.eff;
+  const balScore=0.40*((m.thr-1)*100/25)+0.25*(m.eff/75)+0.20*m.coh+0.15*(m.wrap/100);
+  const stabScore=m.coh*100+0.10*m.wrap-12*Math.abs(c.waves-1)-12*Math.abs(c.swirl-1.6);
+  const raw=goal==='thrust'?thrustScore:goal==='eff'?effScore:goal==='balance'?balScore:stabScore;
+  return raw-stabPen;
+}
+function optSnapshot(){
+  const c={};
+  for(const k of Object.keys(OPT_SPACE)) c[k]=P[k];
+  c.waveDir=P.waveDir; c.bladeTwist=P.bladeTwist; c.autoWave=P.autoWave;
+  c.autoPQ=P.autoPQ; c.mobP=P.mobP; c.mobQ=P.mobQ; c.mobDir=P.mobDir;
+  c.inArc=P.inArc; c.inlet=P.inlet; c.injSync=P.injSync;
+  return c;
+}
+function optimizeGoal(goal){
+  const c=optSnapshot();
+  c.waveDir=1; c.bladeTwist=-1; c.autoWave=false;   // 硬约束：反旋 + 固定波数
+  if(goal==='stable'){ c.waves=1; c.injMode='seq'; }
+  let cur=scoreProxy(c,goal);
+  const keys=Object.keys(OPT_SPACE).filter(k=>!(goal==='stable'&&(k==='waves'||k==='injMode')));
+  for(let round=0;round<3;round++){
+    let improved=false;
+    for(const k of keys){
+      let bestVal=c[k], bestScore=cur;
+      for(const cand of OPT_SPACE[k]){
+        if(cand===c[k]) continue;
+        const t=Object.assign({},c,{[k]:cand});
+        const sc=scoreProxy(t,goal);
+        if(sc>bestScore+1e-9){bestScore=sc;bestVal=cand;}
+      }
+      if(bestVal!==c[k]){c[k]=bestVal;cur=bestScore;improved=true;}
+    }
+    if(!improved) break;
+  }
+  return {cfg:c,score:cur};
+}
+const OPT_CTRL=[
+  ['waves','waves',x=>String(x|0)], ['swirl','swirl',x=>x.toFixed(1)+'×'],
+  ['blades','blades',x=>String(x|0)], ['slotP','slotP',x=>x.toFixed(1)+'×'],
+  ['vortS','vortS',x=>x.toFixed(1)+'×'], ['feedP','feedP',x=>x.toFixed(1)+'×'],
+  ['inN','inletN',x=>String(x|0)], ['inPsi','inletPsi',x=>x.toFixed(2)],
+  ['inArc','inArc',x=>Math.round(x*100)+'% 节距'], ['inAng','inletAng',x=>x.toFixed(0)+'°'],
+  ['duty','duty',x=>x.toFixed(2)], ['ambP','ambP',x=>x.toFixed(1)+'×'],
+  ['swirlDecay','swirlDecay',x=>x.toFixed(2)], ['viscosity','viscosity',x=>x.toFixed(2)]
+];
+function applyOptCfg(c){
+  for(const [id,key,fmt] of OPT_CTRL) setRange(id,c[key],fmt);
+  P.injMode=c.injMode;
+  document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on',x.dataset.m===P.injMode));
+  P.waveDir=c.waveDir; P.bladeTwist=c.bladeTwist; syncDirBtns();
+  P.autoWave=c.autoWave; setRange('autoWaveN',c.autoWave?1:0,x=>x>0.5?'开':'关');
+  P.autoPQ=c.autoPQ; syncAutoPQ();
+  P.mobP=c.mobP; P.mobQ=c.mobQ; P.mobDir=c.mobDir;
+  P.inArc=c.inArc; P.inlet=c.inlet; setChk('tInlet',c.inlet);
+  P.injSync=c.injSync; setRange('injSync',c.injSync,x=>x.toFixed(2));
+  syncInletPosBtns(); fitCam(); updateStats();
+}
+let optSnapshotBefore=null, optLastGoal=null;
+document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
+  const goal=b.dataset.goal;
+  if(!optSnapshotBefore) optSnapshotBefore=optSnapshot();
+  const pre=optSnapshot();
+  const before=scoreProxy(pre,goal);
+  const r=optimizeGoal(goal);
+  const changed=[];
+  for(const k of Object.keys(OPT_SPACE)){
+    if(typeof r.cfg[k]==='string' ? pre[k]!==r.cfg[k] : Math.abs(pre[k]-r.cfg[k])>1e-9)
+      changed.push(`${k}: ${pre[k]}→${r.cfg[k]}`);
+  }
+  applyOptCfg(r.cfg);
+  optLastGoal=goal;
+  document.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===b));
+  const m=proxyMetrics(r.cfg);
+  document.getElementById('optInfo').innerHTML=
+    `<b>${OPT_LABEL[goal]}</b>：综合分 ${before.toFixed(2)} → <b>${r.score.toFixed(2)}</b>；`+
+    `稳态代理 相干 ${m.coh.toFixed(2)} / 推力 +${((m.thr-1)*100).toFixed(1)}% / 压增 ${m.pgr.toFixed(2)}× / 包裹 ${m.wrap.toFixed(0)}%。`+
+    (changed.length?`<br>调参 ${changed.slice(0,6).join('，')}${changed.length>6?` 等 ${changed.length} 项`:''}`:'<br>当前已在代理可行域内接近该目标局部最优。')+
+    `<br><span style="color:#9fb4d8">硬约束：反旋 + 固定波数；代理最优不代表 CFD / 试验最优。</span>`;
+}));
+document.getElementById('btnOptUndo').addEventListener('click',()=>{
+  if(!optSnapshotBefore) return;
+  applyOptCfg(optSnapshotBefore);
+  optSnapshotBefore=null; optLastGoal=null;
+  document.querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));
+  document.getElementById('optInfo').textContent='已还原到首次调优前参数。';
+});
+
 // ============ 初始化 ============
-function init(){sizeScene();initParts();initJet();initVort();initFilm();fitCam();updateNestInfo();updateBandInfo();last=performance.now();requestAnimationFrame(loop);}
+function init(){sizeScene();initParts();initJet();initVort();initFilm();fitCam();syncInletPosBtns();updateNestInfo();updateBandInfo();last=performance.now();requestAnimationFrame(loop);}
 window.addEventListener('resize',()=>{sizeScene();initFilm();});
 init();
 </script>
