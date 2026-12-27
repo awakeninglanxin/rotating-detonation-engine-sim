@@ -1,0 +1,21 @@
+# 优化/QA 过程产物（不上传 GitHub）
+_shots/
+tests/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.log
+qa_report.txt
+diag.mjs
+
+# 元宝分享全量归档副本（含预签名 URL，仅本地留存；A17/N281、C8/N254）
+元宝聊天存档_*/
+*.zip
+*.json
+
+# 系统与编辑器临时文件
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

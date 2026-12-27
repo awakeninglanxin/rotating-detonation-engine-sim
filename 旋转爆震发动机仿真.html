@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>环形旋转爆震发动机 · 交互式仿真</title>
+<style>
+  :root{
+    --bg:#070b18; --panel:#0f1626; --line:#1e2a40; --txt:#dfe8f5;
+    --dim:#8597b3; --hot:#ff7a1a; --hot2:#ffd24a; --cool:#39c0ff; --acc:#5c8dff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px 14px 40px;}
+  header h1{font-size:20px;margin:6px 0 2px;letter-spacing:.5px}
+  header p{color:var(--dim);font-size:12.5px;margin:0 0 12px;line-height:1.6}
+  .grid{display:grid;grid-template-columns:1.35fr .9fr;gap:14px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+  canvas{display:block;width:100%;border-radius:10px;background:#04070f}
+  #scene{touch-action:none;cursor:grab}
+  #scene:active{cursor:grabbing}
+  .row{display:flex;align-items:center;gap:8px;margin:9px 0;font-size:12.5px}
+  .row label{width:96px;color:var(--dim);flex:none}
+  .row input[type=range]{flex:1}
+  .row .val{width:66px;text-align:right;font-variant-numeric:tabular-nums;color:var(--txt)}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  button{background:#18233a;color:var(--txt);border:1px solid var(--line);border-radius:9px;
+    padding:7px 11px;font-size:12px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.on{background:var(--acc);border-color:var(--acc);color:#06101f;font-weight:600}
+  .toggles label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:5px 0;cursor:pointer}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .stat{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .stat b{display:block;font-size:17px;color:var(--hot2);font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--dim)}
+  h3{font-size:13px;margin:2px 0 8px;color:var(--cool)}
+  .note{font-size:11.5px;color:var(--dim);line-height:1.7;margin-top:10px}
+  .note b{color:#f0b56b}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:8px}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>环形旋转爆震发动机 · 交互式仿真模型</h1>
+    <p>环形燃烧室内爆震波沿环向自持旋转（压力增益燃烧）。<b>紫色内赤道缝</b>向下喷出高温燃气，沿中心锥下洗至锥顶后折转向下向外，
+    在下方回流区逐层卷起至<b>第 12 层大环</b>；各层在子午截面严格嵌套（<b>大环截面 ⊃ 中环截面 ⊃ 小环截面</b>），
+    逐层反向环量，最外层自锥顶下喷绕外返回第一环涡环顶上形成闭合大回流，构成<b>12 层俄罗斯套娃式环套环</b>（不是直线多级马赫环）。
+    拖拽画面旋转视角，滚轮缩放。爆震波压力增益为成立物理；套娃涡环与莫比乌斯迹线为可视化设想，不代表已证实功效。</p>
+  </header>
+
+  <div class="grid">
+    <!-- 左：3D 场景 -->
+    <div class="card">
+      <canvas id="scene" width="680" height="560"></canvas>
+      <div class="legend">
+        <span><i style="background:linear-gradient(90deg,#ff7a1a,#ffd24a)"></i>爆震波锋 / 高温区</span>
+        <span><i style="background:#39c0ff"></i>螺旋导流片</span>
+        <span><i style="background:#7CFC9A"></i>莫比乌斯迹线</span>
+        <span><i style="background:#5c8dff"></i>推进剂喷注</span>
+        <span><i style="background:#b07cff"></i>赤道缝喷出的等离子体</span>
+        <span><i style="background:#9fb4d8"></i>中心反流锥（尖朝下）</span>
+        <span><i style="background:#4affd0"></i>贴内壁青绿涡带（与核心同源）</span>
+        <span><i style="background:linear-gradient(90deg,#fff,#ffd24a,#ff7a1a)"></i>黄色扭带（偏心螺旋火焰带·默认开）</span>
+        <span><i style="background:linear-gradient(90deg,#ffd24a,#ff7a1a)"></i>紫缝下喷火 / 锥顶下洗火帘</span>
+        <span><i style="background:linear-gradient(90deg,#ff9a3c,#b07cff)"></i>套娃多级环套环涡环</span>
+      </div>
+    </div>
+
+    <!-- 右：控制 + 数据 -->
+    <div class="card">
+      <h3>控制参数</h3>
+      <div class="row"><label>爆震波数量</label><input id="waves" type="range" min="1" max="8" step="1" value="2"><span class="val" id="wavesV">2</span></div>
+      <div class="row"><label>波旋转速度</label><input id="wspd" type="range" min="0.2" max="3" step="0.05" value="1"><span class="val" id="wspdV">1.0×</span></div>
+      <div class="row"><label>波锋锐度</label><input id="wsharp" type="range" min="0.4" max="3" step="0.1" value="1.4"><span class="val" id="wsharpV">1.4</span></div>
+      <div class="row"><label>导流片数量</label><input id="blades" type="range" min="0" max="24" step="1" value="9"><span class="val" id="bladesV">9</span></div>
+      <div class="row"><label>导流片扭转</label><input id="twist" type="range" min="-3" max="3" step="0.1" value="1.3"><span class="val" id="twistV">1.3</span></div>
+      <div class="row"><label>导流片弧长</label><input id="bladeArc" type="range" min="0.05" max="0.93" step="0.02" value="0.45"><span class="val" id="bladeArcV">45% 节距</span></div>
+
+      <h3 style="margin-top:10px">旋流配置（导流片扭转方向）</h3>
+      <div class="btns" style="margin-top:2px">
+        <button id="dirCW" class="on">顺时针扭转</button>
+        <button id="dirCCW">逆时针扭转</button>
+        <button id="dirFlip">⇄ 对调波向</button>
+      </div>
+      <div class="row" style="margin-top:8px"><label>反旋强度</label><input id="swirl" type="range" min="0" max="3" step="0.05" value="1.6"><span class="val" id="swirlV">1.6</span></div>
+      <div class="note" id="swirlInfo" style="font-size:11.5px;margin-top:4px"></div>
+      <h3 style="margin-top:10px">赤道缝 · 中心锥 · 外涡环</h3>
+      <div class="note" style="font-size:11.5px;margin-top:2px;color:#9fb4d8">
+        气流从内壁<b>赤道缝</b>径向甩出 → 落到<b>中心锥</b>锥顶 → 被导向下喷出 →
+        在外部卷吸形成<b>包裹内涡环的外涡环</b>（反向旋转对）。
+      </div>
+      <div class="row"><label>中心锥长度</label><input id="coneL" type="range" min="0.4" max="2" step="0.05" value="1.3"><span class="val" id="coneLV">1.3</span></div>
+      <div class="row"><label>锥底半径</label><input id="coneR" type="range" min="0.3" max="0.66" step="0.02" value="0.66"><span class="val" id="coneRV">0.66</span></div>
+      <div class="row"><label>缝出口动量</label><input id="slotP" type="range" min="0" max="2" step="0.05" value="1"><span class="val" id="slotPV">1.0×</span></div>
+      <div class="row"><label>外涡环强度</label><input id="vortS" type="range" min="0" max="2" step="0.05" value="0.9"><span class="val" id="vortSV">0.9×</span></div>
+      <div class="row"><label>外涡环半径</label><input id="vortR" type="range" min="0.1" max="0.6" step="0.02" value="0.3"><span class="val" id="vortRV">0.30</span></div>
+
+      <h3 style="margin-top:10px">紫缝下喷火 · 套娃多级涡环</h3>
+      <div class="note" style="font-size:11.5px;margin-top:2px;color:#ffb56b">
+        紫缝向下喷火 → 沿中心锥下洗至锥顶 → 向外侧上卷回流，卷起<b>中环、大环</b>；子午截面严格满足
+        <b>大环 ⊃ 中环 ⊃ 小环</b>（相邻层反向环量，层间留剪切间隙），非直线马赫环。
+      </div>
+      <div class="row"><label>下喷火强度</label><input id="fireP" type="range" min="0" max="2" step="0.05" value="1.2"><span class="val" id="firePV">1.2×</span></div>
+      <div class="row"><label>套娃层数</label><input id="nestN" type="range" min="1" max="12" step="1" value="12"><span class="val" id="nestNV">12 层</span></div>
+      <div class="row"><label>层间扩张</label><input id="nestSpread" type="range" min="0.5" max="1.6" step="0.05" value="1"><span class="val" id="nestSpreadV">1.00</span></div>
+      <div class="btns"><button id="btnNest">🔥 紫缝下喷 · 套娃涡环</button></div>
+      <div class="note" id="nestInfo" style="font-size:11px;margin-top:4px"></div>
+      <h3 style="margin-top:8px">HSV 螺旋火带阵列（元宝图美学）</h3>
+      <div class="row"><label>火带阵列组</label><input id="bandSets" type="range" min="1" max="3" step="1" value="3"><span class="val" id="bandSetsV">3 组</span></div>
+      <div class="row"><label>每组条数</label><input id="bandN" type="range" min="6" max="24" step="1" value="12"><span class="val" id="bandNV">12</span></div>
+      <div class="row"><label>火带螺旋</label><input id="bandTwist" type="range" min="0.3" max="3" step="0.05" value="1.35"><span class="val" id="bandTwistV">1.35</span></div>
+      <div class="row"><label>HSV 多色度</label><input id="hueSpan" type="range" min="0" max="1" step="0.05" value="1"><span class="val" id="hueSpanV">100%</span></div>
+      <div class="row"><label>色相偏移</label><input id="hueShift" type="range" min="0" max="360" step="5" value="0"><span class="val" id="hueShiftV">0°</span></div>
+      <div class="btns"><button id="btnAesthetic">✨ 元宝图美学 · HSV 彩带</button></div>
+      <div class="note" id="bandInfo" style="font-size:11px;margin-top:4px;color:#ffd9a0"></div>
+
+      <div class="row"><label>入口数量</label><input id="inN" type="range" min="1" max="24" step="1" value="12"><span class="val" id="inNV">12</span></div>
+      <div class="row"><label>入口环位置</label><input id="inPsi" type="range" min="-3.14" max="0" step="0.02" value="-1.57"><span class="val" id="inPsiV">-1.57</span></div>
+      <div class="row"><label>入流切入角</label><input id="inAng" type="range" min="0" max="90" step="1" value="32"><span class="val" id="inAngV">32°</span></div>
+      <div class="btns">
+        <button id="btnOptAng">自动最优切入角</button>
+        <button id="btnTopIn">入口置于正顶</button>
+      </div>
+      <div class="note" id="inletInfo" style="font-size:11px;margin-top:6px"></div>
+
+      <h3 style="margin-top:12px">喷注时序（各入口喷射相位）</h3>
+      <div class="btns" style="margin-top:2px">
+        <button class="mode on" data-m="sync">同步喷射</button>
+        <button class="mode" data-m="seq">顺序追波</button>
+        <button class="mode" data-m="counter">反向追波</button>
+        <button class="mode" data-m="alt">交替喷射</button>
+        <button class="mode" data-m="rand">随机相位</button>
+      </div>
+      <div class="row"><label>占空比</label><input id="duty" type="range" min="0.05" max="0.95" step="0.05" value="0.55"><span class="val" id="dutyV">0.55</span></div>
+      <div class="row"><label>波锁强度</label><input id="injSync" type="range" min="0" max="1" step="0.05" value="1"><span class="val" id="injSyncV">1.00</span></div>
+      <div class="row"><label>供气压力</label><input id="feedP" type="range" min="0.2" max="2" step="0.05" value="1"><span class="val" id="feedPV">1.0×</span></div>
+      <div class="note" id="seqInfo" style="font-size:11px;margin-top:4px"></div>
+
+      <h3 style="margin-top:12px">流体 / 环境参数</h3>
+      <div class="row"><label>比热比 γ</label><input id="gamma" type="range" min="1.1" max="1.4" step="0.01" value="1.25"><span class="val" id="gammaV">1.25</span></div>
+      <div class="row"><label>背压</label><input id="ambP" type="range" min="0.3" max="2" step="0.05" value="1"><span class="val" id="ambPV">1.0×</span></div>
+      <div class="row"><label>涡量耗散</label><input id="swirlDecay" type="range" min="0" max="1" step="0.05" value="0.35"><span class="val" id="swirlDecayV">0.35</span></div>
+      <div class="row"><label>掺混/粘性</label><input id="viscosity" type="range" min="0.05" max="1" step="0.05" value="0.30"><span class="val" id="viscosityV">0.30</span></div>
+      <div class="row"><label>等效比 φ</label><input id="phi" type="range" min="0.4" max="1.6" step="0.02" value="0.95"><span class="val" id="phiV">0.95</span></div>
+      <div class="row"><label>波数自组织</label><input id="autoWaveN" type="range" min="0" max="1" step="1" value="1"><span class="val" id="autoWaveNV">开</span></div>
+      <div class="note" id="fluidInfo" style="font-size:11px;margin-top:4px"></div>
+
+      <h3 style="margin-top:12px">偏心螺旋火焰（截面椭圆 · 扭转）</h3>
+      <div class="row"><label>火焰显示</label><input id="flameOn" type="range" min="0" max="1" step="1" value="1"><span class="val" id="flameOnV">开</span></div>
+      <div class="row"><label>偏心度</label><input id="ecc" type="range" min="0" max="0.85" step="0.02" value="0.42"><span class="val" id="eccV">0.42</span></div>
+      <div class="row"><label>螺旋臂数</label><input id="flameArms" type="range" min="1" max="12" step="1" value="5"><span class="val" id="flameArmsV">5</span></div>
+      <div class="row"><label>扭转强度</label><input id="flameTwist" type="range" min="0" max="6" step="0.1" value="2.4"><span class="val" id="flameTwistV">2.4</span></div>
+      <div class="row"><label>火焰宽度</label><input id="flameWidth" type="range" min="0.1" max="1" step="0.05" value="0.5"><span class="val" id="flameWidthV">0.50</span></div>
+      <div class="note" id="flameInfo" style="font-size:11px;margin-top:4px"></div>
+      <div class="row"><label>轴向流速</label><input id="flow" type="range" min="0" max="2" step="0.05" value="0.8"><span class="val" id="flowV">0.8×</span></div>
+      <div class="row"><label>自转速度</label><input id="spin" type="range" min="-2" max="2" step="0.05" value="0.3"><span class="val" id="spinV">0.30</span></div>
+
+      <h3 style="margin-top:10px">迹线拓扑 (p, q)</h3>
+      <div class="row"><label>(p,q) 自组织</label><input id="autoPQ" type="range" min="0" max="1" step="1" value="1"><span class="val" id="autoPQV">开</span></div>
+      <div class="note" id="pqInfo" style="font-size:11px;margin-bottom:4px"></div>
+      <div class="row"><label>环向圈数 p</label><input id="mobP" type="range" min="1" max="12" step="1" value="2"><span class="val" id="mobPV">2</span></div>
+      <div class="row"><label>截面圈数 q</label><input id="mobQ" type="range" min="1" max="12" step="1" value="1"><span class="val" id="mobQV">1</span></div>
+      <div class="btns"><button id="btnAutoPQ" class="on">✨ (p,q) 自动涌现</button></div>
+      <div class="btns">
+        <button class="pq" data-p="2" data-q="1">(2,1) 双圈</button>
+        <button class="pq" data-p="3" data-q="2">(3,2) 三叶</button>
+        <button class="pq" data-p="5" data-q="2">(5,2) 五角</button>
+        <button class="pq" data-p="3" data-q="1">(3,1) 三圈单扭</button>
+      </div>
+      <div class="note" id="mobInfo" style="font-size:11px;margin-top:6px"></div>
+      <div class="note" id="parInfo" style="font-size:11px;margin-top:6px;color:#c9b6ff"></div>
+
+      <div class="btns toggles">
+        <label><input type="checkbox" id="tTorus" checked> 内环壁（环体）</label>
+        <label><input type="checkbox" id="tCone" checked> 中心反流锥</label>
+        <label><input type="checkbox" id="tSlot" checked> 赤道缝</label>
+        <label><input type="checkbox" id="tVort" checked> 外包裹涡环</label>
+        <label><input type="checkbox" id="tCanopy" checked> 上方网格锥罩</label>
+      </div>
+      <div class="note" style="font-size:11px;margin-top:4px;color:#9fb4d8">
+        上面 4 项为<b>结构线</b>图层；下面为<b>能量/流动</b>图层（默认开启紫缝下喷火与套娃涡环，便于直接观察套娃包络；点「只看结构线」可清场）。
+      </div>
+      <div class="btns toggles" style="margin-top:6px">
+        <label><input type="checkbox" id="tFire" checked> 紫缝下喷火</label>
+        <label><input type="checkbox" id="tNest" checked> 套娃多级涡环</label>
+        <label><input type="checkbox" id="tFlame" checked> 黄色扭带（偏心火焰带）</label>
+        <label><input type="checkbox" id="tPart"> 气流粒子</label>
+        <label><input type="checkbox" id="tJet"> 缝口喷流</label>
+        <label><input type="checkbox" id="tBlade" checked> 螺旋导流片</label>
+        <label><input type="checkbox" id="tMob"> 莫比乌斯迹线</label>
+        <label><input type="checkbox" id="tInj"> 喷注标记</label>
+      </div>
+      <div class="btns">
+        <button id="btnStruct">◼ 只看结构线</button>
+        <button id="btnAllFlow">◼◼ 全开能量层</button>
+      </div>
+      <div class="btns">
+        <button id="btnPause">⏸ 暂停</button>
+        <button id="btnReset">↺ 重置视角</button>
+        <button id="btnPreset" class="on">预设：单波反旋优化</button>
+      </div>
+
+      <h3 style="margin-top:14px">实时数据</h3>
+      <div class="stats">
+        <div class="stat"><b id="sFreq">—</b><span>等效波频 (kHz)</span></div>
+        <div class="stat"><b id="sVel">—</b><span>波锋线速度 (m/s)</span></div>
+        <div class="stat"><b id="sPgr">—</b><span>相对总压增益</span></div>
+        <div class="stat"><b id="sMode">—</b><span>传播模态</span></div>
+        <div class="stat"><b id="sThrust">—</b><span>相对推力增益</span></div>
+        <div class="stat"><b id="sStab">—</b><span>波锋稳定性</span></div>
+        <div class="stat"><b id="sVort">—</b><span>外涡环环量</span></div>
+        <div class="stat"><b id="sWrap">—</b><span>包裹覆盖率</span></div>
+        <div class="stat"><b id="sOpen">—</b><span>在喷入口数</span></div>
+        <div class="stat"><b id="sSeqEff">—</b><span>时序喂气效率</span></div>
+      </div>
+      <div class="note" id="modeWarn" style="font-size:11.5px;margin-top:6px;color:#ffb4a8"></div>
+
+      <div class="note">
+        <b>读图说明：</b>暖色亮带是沿环向旋转的爆震波锋；<b>黄色扭带</b>沿原涡环内壁螺旋缠绕（默认开启，可在图层中开关）。
+        贴内壁的青绿涡带与涡环核心、入口同源（r = R−r+vortR），不再脱离内壁。
+        高温燃气从内壁<b>紫色赤道缝</b>沿中心锥面向下喷火，汇集到锥顶后折转向下、在下方卷吸上卷，
+        依次卷起<b>中环、大环</b>：子午截面圆盘严格嵌套（大环 ⊃ 中环 ⊃ 小环，判据 dist+a<sub>内</sub>+gap ≤ a<sub>外</sub>），
+        相邻层反向环量、层间留剪切间隙，形成<b>俄罗斯套娃式环形多级环套环</b>，<b>不是</b>直线排列的多级马赫环。
+      </div>
+      <div class="note" style="margin-top:8px">
+        <b>物理边界：</b>爆震波的压力增益（近似等容燃烧）与缝口下洗、射流剪切卷吸成环属于常规流体力学的定性描述；
+        但"下喷火逐层卷起多层涡环稳定套住原涡环并由此产生额外推力"属于可视化设想，<b>未经实验验证</b>，
+        图中涡量、环量、层级间距与亮度均为示意量级，非 CFD 精确解。
+      </div>
+    </div>
+  </div>
+
+  <!-- 展开诊断图 -->
+  <div class="card" style="margin-top:14px">
+    <h3>展开诊断图（环向角 θ × 时间 t）—— RDE 实验常用观测方式</h3>
+    <canvas id="film" width="1120" height="240"></canvas>
+    <div class="note">斜向亮纹即爆震波锋随时间的轨迹，斜率对应波速；纹路越直越稳定、越碎裂说明波系越紊乱。这正对应视频里“第一次真正看见爆震波”的观测手段。</div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="note" style="font-size:12px">
+      <b>关于莫比乌斯测地线流动的说明：</b>真正的旋转爆震推进依靠爆震波的<b>压力增益（近似等容燃烧）</b>提升热效率，这是被实验反复验证的物理机制。
+      而“让气流沿环形内壁做莫比乌斯/测地线式旋涡流动以实现自增压”源自 Viktor Schauberger 的边缘设想，<b>不属于被证实的主流流体力学</b>。
+      本模型把该结构作为可开关的几何/迹线可视化呈现，用于直观对比，<b>不宣称其具备违背常规力学的功效</b>。数值为示意量级，非 CFQ/CFD 精确解。
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ 基础数学 / 3D ============
+const TAU = Math.PI*2;
+function rotX(p,a){const c=Math.cos(a),s=Math.sin(a);return{x:p.x,y:p.y*c-p.z*s,z:p.y*s+p.z*c};}
+function rotY(p,a){const c=Math.cos(a),s=Math.sin(a);return{x:p.x*c+p.z*s,y:p.y,z:-p.x*s+p.z*c};}
+
+// 环面参数化：u=环向角, v=管截面角
+// 环面建在 xz 平面、以 y 轴为对称轴（与锥体/涡环/喷流的"y 轴竖直"约定一致）。
+// 这样环的内赤道（最小半径 R-r 处，v=π）与锥底面同轴同心，缝孔才能径向向内落到锥面。
+const R=1.0, r=0.34;            // 环半径 / 管半径
+function torus(u,v){
+  const cu=Math.cos(u),su=Math.sin(u),cv=Math.cos(v),sv=Math.sin(v);
+  return {x:(R+r*cv)*cu, y:r*sv, z:(R+r*cv)*su};
+}
+// v=π → 内赤道（最小半径 R-r，y=0）；v=0 → 外赤道；v=π/2 → 顶面(+y)；v=3π/2 → 底面(-y)
+
+// ============ 场景状态 ============
+const cv=document.getElementById('scene'), ctx=cv.getContext('2d');
+let W,H; function sizeScene(){W=cv.width=cv.clientWidth*devicePixelRatio;H=cv.height=W*0.82;cv.style.height=(H/devicePixelRatio)+'px';}
+let camTilt=-0.20, camYaw=0.0, camDist=12.0, camYOff=-0.40;   // 近正微俯视 + 按最外层实际半径自适应居中
+function fitCam(){
+  const n=P.nest ? Math.max(0,P.nestN-1) : 0, L=nestLayer(n);
+  const maxR=L.cr+L.tube+0.12;
+  const topY=Math.max(0.95, L.cy+L.tube+0.12), botY=Math.min(-1.75, L.cy-L.tube-0.15);
+  camYOff=(topY+botY)/2;
+  const halfY=(topY-botY)/2;
+  const dW=2.4*Math.min(W,H)*maxR/(0.44*W), dH=2.4*Math.min(W,H)*halfY/(0.44*H);
+  camDist=Math.max(4.8, Math.min(18, Math.max(dW,dH)));
+}
+let phase=0, tGlobal=0;
+
+const P={
+  // ---- ① 爆震波核心 ----
+  waves:2, wspd:1, wsharp:1.4,
+  // ---- ② 螺旋导流片 / 旋流 ----
+  blades:9, twist:1.3, bladeArc:0.45, flow:0.8, spin:0.3,
+  waveDir:1, bladeTwist:-1, swirl:1.6,     // waveDir=波转向, bladeTwist=导流片手性
+  // ---- ③ 赤道缝 / 中心锥 / 外涡环 ----
+  coneL:1.3, coneR:0.66, coneAng:38, slotW:0.30, slotP:1.0, vortS:0.9, vortR:0.30,
+  // ---- ③b 紫缝下喷火 + 俄罗斯套娃式多级环套环涡环（可视化设想）----
+  fireP:1.2, nestN:12, nestSpread:1.0,
+  bandSets:3, bandN:12, bandTwist:1.35, hueSpan:1.0, hueShift:0, canopy:true,
+  // ---- ④ 顶面入口阵列：位置 / 角度 / 数量 ----
+  inletPsi:-1.57, inletAng:32, inletN:12,
+  // ---- ⑤ 喷注时序（新增）----
+  injMode:'sync',        // sync=同步 | seq=顺序追波 | counter=反向追波 | alt=交替 | rand=随机
+  duty:0.55,             // 占空比（每个入口的喷射持续相位比例）
+  injSync:1,             // 喷射与爆震波的相位锁定强度 0..1
+  feedP:1.0,             // 供气压力（影响喷注动量与穿透深度）
+  // ---- ⑥ 流体 / 环境（新增）----
+  gamma:1.25,            // 比热比（决定爆震强度与膨胀做功能力）
+  ambP:1.0,              // 背压（环境压力，影响膨胀比与涡环卷吸）
+  swirlDecay:0.35,       // 涡量耗散率（涡环环量的衰减）
+  viscosity:0.30,        // 掺混/粘性系数（影响剪切层卷吸效率）
+  // ---- ⑦ 波数自组织（新增）----
+  autoWave:true,         // 波数由等效比/背压自组织选出
+  // ---- ⑧ 偏心螺旋火焰（新增）----
+  flameOn:true, ecc:0.42, flameArms:5, flameTwist:2.4, flameWidth:0.5,
+  // ---- ⑨ 莫比乌斯迹线 ----
+  mobP:2, mobQ:1, mobDir:1, autoPQ:true,
+  mob:false, blade:true, part:false, cut:false, paused:false,
+  cone:true, slot:true, vort:true, flame:true, jet:false, inj:false, showTorus:true, seqMark:true,
+  fire:true, nest:true
+};
+// 几何：赤道缝高度 / 中心锥顶点
+const SLOT_Y = 0;                        // 内壁赤道面（环面赤道 y=0），缝沿整圈开设
+const coneApex = ()=>({x:0, y:SLOT_Y - P.coneL, z:0});
+
+// ---- 外涡环：与内环【共轴、共赤道平面】，是同一回转体向外延伸的裙边 ----
+// 核心圆半径 = R - r + P.vortR（从内壁缝口往外长），核心高度就落在赤道面 SLOT_Y 上
+const VORT_CORE_R = ()=> (R - r) + P.vortR;   // 涡环核心圆的半径（绕中心竖直轴）
+const VORTEX_CY   = ()=> SLOT_Y;              // 与内环赤道面同一高度，不再是 -0.55
+// 涡环核心上的一点：th=绕轴方位角, ps=绕核心截面角（ps=-PI/2 为顶面, +PI/2 为底面）
+function vortexCorePoint(th, ps){
+  const cr=VORT_CORE_R(), rr=P.vortR;
+  const cx=cr*Math.cos(th), cz=cr*Math.sin(th);
+  return {x:cx + rr*Math.cos(ps)*Math.cos(th),
+          y:VORTEX_CY() + rr*Math.sin(ps),
+          z:cz + rr*Math.cos(ps)*Math.sin(th)};
+}
+// 入口环：位于涡环"顶面"（ps = inletPsi），沿整圈一周开设
+function inletPoint(th){ return vortexCorePoint(th, P.inletPsi); }
+// 顶面的切向方向（沿 ps 增大方向），入流沿此方向切入才能高效建立环量
+function inletTangent(th){
+  const rr=P.vortR, d=0.02;
+  const a=vortexCorePoint(th, P.inletPsi-d), b=vortexCorePoint(th, P.inletPsi+d);
+  const dx=b.x-a.x, dy=b.y-a.y, dz=b.z-a.z, L=Math.hypot(dx,dy,dz)||1;
+  return {x:dx/L, y:dy/L, z:dz/L};
+}
+// 最优切入角：让射流方向与"锥面折转后的下洗流"夹角最小（动量损失最小）
+function optimalAngle(){
+  const t=inletTangent(0);
+  // 真实锥面母线方向：从底缘 (coneBaseR,SLOT_Y,0) 指向锥顶 (0,SLOT_Y-coneL,0)，即向内+向下
+  const edge=coneSurf(0,0), apex=coneSurf(0,1);
+  const dx=apex.x-edge.x, dy=apex.y-edge.y, dz=apex.z-edge.z;
+  const Lc=Math.hypot(dx,dy,dz)||1;
+  const d={x:dx/Lc, y:dy/Lc, z:dz/Lc};
+  const dot=Math.abs(t.x*d.x+t.y*d.y+t.z*d.z);
+  return Math.round(Math.acos(Math.max(-1,Math.min(1,dot)))*180/Math.PI);
+}
+// 结构线模式：能量/流动层全关时为纯几何骨架（内环—缝—锥—外涡环共面关系）
+function structOnly(){ return !P.flame && !P.part && !P.jet && !P.mob && !P.blade && !P.fire && !P.nest; }
+// S=-1 反旋（波前相对速度叠加，压比/推力↑，热负荷↑）；S=+1 同旋（相对速度抵消，易熄爆）
+function spinSign(){ return Math.sign(P.waveDir * P.bladeTwist); }
+
+// 波锋角度（随时间旋转）
+function waveAngles(){
+  const a=[]; const base=phase*P.waveDir;
+  for(let i=0;i<P.waves;i++){
+    // 失稳时叠加低频抖动与模态漂移
+    const jit=jitter*(Math.sin(tGlobal*7.3+i*2.1)*0.6+Math.sin(tGlobal*3.1+i)*0.4)*0.35;
+    a.push(base + i*TAU/P.waves + jit);
+  }
+  return a;
+}
+// 某环向角处的爆震强度 0..1（强度受旋流配置调制）
+function waveIntensity(u){
+  const ws=waveAngles(); let s=0;
+  const amp=0.55+0.45*coh;              //  coherence 低 → 波锋变钝、变弱
+  const sh=P.wsharp*(0.6+0.8*coh);      // 失稳时波锋展宽
+  for(const w of ws){
+    let d=Math.abs(((u-w+Math.PI)%TAU)-Math.PI); // 环向最短角距
+    s+=amp*Math.exp(-(d*d)*sh*6);
+  }
+  return Math.min(1,s);
+}
+
+// 螺旋导流片的 v(u)（扭转手性由 bladeTwist 决定）
+function bladeV(u,off){ return Math.PI + Math.sin(u*P.twist*P.bladeTwist + off)*1.15; }
+
+// ============ 旋流 → 稳定性 / 推力 模型（示意性唯象模型，非 CFD） ============
+let coh=1, thrust=1, jitter=0;
+function updateSpinModel(dt){
+  const S=spinSign();
+  const a=Math.abs(P.swirl);                 // 旋流强度（导流片扭转幅度）
+  const wn=Math.abs(P.waves);
+  // 反旋：波前相对速度叠加 → 增益随强度上升但饱和，过强则剪切层失稳、波系破碎
+  // 同旋：波前相对速度被抵消 → 强度越大越易掉出稳定爆震窗口
+  let targetCoh, targetThrust;
+  if(S<0){
+    targetCoh   = Math.max(0.12, 1 - Math.max(0,a-1.9)*0.55 - (wn-1)*0.06);
+    targetThrust= 1 + 0.16*a/(1+0.35*a) + 0.05*(wn>1?1:0);
+  } else {
+    targetCoh   = Math.max(0.05, 1 - a*0.42 - (wn-1)*0.10);
+    targetThrust= 1 - 0.13*a/(1+0.5*a);
+  }
+  if(P.blades<1){ targetCoh*=0.75; }         // 无导流片：掺混与波系引导减弱
+  const k=1-Math.exp(-dt*2.5);
+  coh    += (targetCoh-coh)*k;
+  thrust += (targetThrust-thrust)*k;
+  jitter = (1-coh)*0.9;                      // 失稳时波锋角位置抖动
+}
+
+// ============ 波数自组织（等效比 φ / 背压 → 稳定波数）============
+// 真实 RDE 中 1波/2波/3波 的跳变由可用质量流量与背压共同决定：
+// 当量比越高、背压越低 → 可支撑的波数越多；但波数过多会互相争夺新鲜混气而失稳。
+function optimalWaveN(){
+  const load = (P.phi-0.4)/1.2 + (2-P.ambP)*0.35;   // 综合负荷
+  let n = Math.round(1 + load*4.2);
+  n = Math.max(1, Math.min(5, n));
+  // 偶数入口的对径对称性会压制奇数波模态（模态竞争），奇数入口则更易锁定单波
+  const N=Math.max(1,Math.round(P.inletN));
+  if(N%2===0 && n%2===1 && n>1) n-=1;
+  return n;
+}
+let waveHold=0, waveTarget=2;
+function updateWaveSelect(dt){
+  waveTarget = optimalWaveN();
+  if(P.autoWave){
+    // 迟滞：只在持续偏离后才跳变，避免抖动
+    if(waveTarget!==P.waves){ waveHold+=dt; if(waveHold>0.8){ P.waves=waveTarget; waveHold=0;
+      const el=document.getElementById('waves'); if(el) el.value=P.waves; } }
+    else waveHold=0;
+  }
+}
+
+// ============ 投影 ============
+function project(p){
+  let q=rotX(p,camTilt); q=rotY(q,camYaw);
+  const fov=2.4, zc=camDist - q.z;
+  const sc=Math.min(W,H)*fov/Math.max(0.2,zc);
+  return {x:W/2+q.x*sc, y:H/2 - (q.y - camYOff)*sc, z:q.z, sc};
+}
+
+// ============ 绘制环面 ============
+const NU=140, NV=26;
+function drawTorus(){
+  const cells=[];
+  for(let i=0;i<NU;i++){
+    const u0=i/NU*TAU, u1=(i+1)/NU*TAU, um=(u0+u1)/2;
+    for(let j=0;j<NV;j++){
+      const v0=j/NV*TAU, v1=(j+1)/NV*TAU, vm=(v0+v1)/2;
+      const p00=torus(u0,v0),p10=torus(u1,v0),p11=torus(u1,v1),p01=torus(u0,v1);
+      const c=torus(um,vm);
+      cells.push({u:um,c,pts:[p00,p10,p11,p01]});
+    }
+  }
+  // 深度排序（画家算法）
+  cells.forEach(cl=>{ const r=rotY(rotX(cl.c,camTilt),camYaw); cl.z=r.z; });
+  cells.sort((a,b)=>a.z-b.z);
+
+  const SO=structOnly();
+  for(const cl of cells){
+    const pr=cl.pts.map(project);
+    ctx.beginPath();
+    ctx.moveTo(pr[0].x,pr[0].y);
+    for(let k=1;k<4;k++)ctx.lineTo(pr[k].x,pr[k].y);
+    ctx.closePath();
+    if(SO){
+      // 结构线模式：冷色细网格，完全不叠加爆震加热辉光
+      ctx.fillStyle='rgba(24,38,62,0.55)';
+      ctx.fill();
+      ctx.strokeStyle='rgba(120,170,230,0.30)';
+      ctx.lineWidth=0.7;
+      ctx.stroke();
+    } else {
+      const hot=waveIntensity(cl.u);
+      const base=cl.c.z<0? 0.9:1.0; // 面向观察者略亮
+      let rr=(72+hot*183)*base|0, gg=(56+hot*140)*base|0, bb=(62+hot*40)*base|0;
+      rr=Math.min(255,rr);gg=Math.min(255,gg);bb=Math.min(255,bb);
+      ctx.fillStyle=`rgb(${rr},${gg},${bb})`;
+      ctx.fill();
+      if(hot>0.15){
+        ctx.strokeStyle=`rgba(255,${200-hot*60|0},80,${hot*0.5})`;
+        ctx.lineWidth=1; ctx.stroke();
+      }
+    }
+  }
+}
+
+// ============ 螺旋导流片 ============
+// Schauberger 推斥机式短导流叶片：不画完整周期闭合曲线，只沿同一条完整导流片
+// 轨迹 bladeV(u,0) 截取一小段，按圆周阵列分布 N=P.blades 片；
+// P.bladeArc 为「占单片节距 TAU/N 的比例」，保证任意片数下都严格不搭接。
+function drawBlades(){
+  if(!P.blade||P.blades<1)return;
+  const N=Math.max(1,Math.round(P.blades)), arc=Math.max(0.04,Math.min(0.95,P.bladeArc))*TAU/N;
+  ctx.lineWidth=2.4; ctx.lineCap='round';
+  for(let b=0;b<N;b++){
+    const u0=b/N*TAU;
+    ctx.beginPath();
+    for(let s=0;s<=14;s++){
+      const u=u0 + arc*s/14;
+      const p=project(torus(u,bladeV(u,0)));
+      s?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);
+    }
+    ctx.strokeStyle='rgba(57,192,255,0.88)';
+    ctx.stroke();
+  }
+}
+
+// ============ 莫比乌斯 / 环面结 迹线 ============
+// 一般 (p,q) 环面结：u=pτ, v=π+qτ，τ∈[0,2π) 后闭合。
+// p=环向圈数, q=截面(轴向)圈数；gcd(p,q)=1 时为单条闭合曲线（单侧/莫比乌斯类）。
+// 例如 (2,1) 绕两圈闭合；(3,2) 绕三圈、轴向两圈闭合。
+function mobiusPoint(tau, p, q){
+  const u = p*tau;
+  const v = Math.PI + q*tau;   // 绕管子截面 q 圈
+  return torus(((u%TAU)+TAU)%TAU, ((v%TAU)+TAU)%TAU);
+}
+function mobIsClosed(p,q){ return gcd(Math.abs(p),Math.abs(q))===1; }
+function gcd(a,b){ while(b){const t=b;b=a%b;a=t;} return a; }
+
+// 彩虹色映射（按沿线参数着色，便于看清绕行顺序）
+function rainbow(t){
+  const h=(t%1+1)%1;
+  const r=(Math.sin(TAU*h)*0.5+0.5), g=(Math.sin(TAU*h+2.09)*0.5+0.5), b=(Math.sin(TAU*h+4.19)*0.5+0.5);
+  return `rgb(${120+r*135|0},${200+g*55|0},${140+b*115|0})`;
+}
+
+// ============ (p,q) 自然涌现：从爆震波数 + 旋流缠绕 + 入口奇偶 自组织 ============
+// p = 环向缠绕数 ← 爆震波数（波绕环几圈就缠绕几圈）
+// q = 截面缠绕数 ← 旋流缠绕数（旋流越强、入流越切向、手性越一致，缠绕次数越多）
+// 手性 dir ← 反旋/同旋的符号（spinSign）
+// 奇偶效应：奇数入口打破对径对称 → 允许奇数 q（有方向性，利于单侧莫比乌斯）；
+//           偶数入口对径配对 → 倾向于偶数 q（力平衡）。
+function emergentPQ(){
+  const p = P.waves;                                   // 环向 = 波数
+  let qc = P.swirl * (0.4 + 0.9*(P.inletAng/90)) * (0.6+0.4*P.blades/12);
+  qc = Math.max(1, Math.round(qc));                    // 基础缠绕数
+  // 奇偶约束：偶数入口偏好偶数 q，奇数入口允许奇数 q（对径对称性的体现）
+  const parity = Math.round(P.inletN)%2;               // 0=偶, 1=奇
+  if(parity===0 && qc%2!==0) qc += 1;                 // 偶数入口 → 收敛到偶数
+  if(parity===1 && qc%2===0 && P.swirl>1.2) qc += 1;  // 奇数入口 + 强旋 → 偏奇数（单侧性涌现）
+  qc = Math.max(1, Math.min(12, qc));
+  const dir = spinSign();                              // 手性由反旋/同旋决定
+  return {p, q:qc, dir};
+}
+// 当前生效的 (p,q,dir)：自动模式用涌现值，否则用手调值
+function activePQ(){
+  if(P.autoPQ){ const e=emergentPQ(); return {p:e.p, q:e.q, dir:e.dir}; }
+  return {p:P.mobP, q:P.mobQ, dir:P.mobDir>=0?1:-1};
+}
+
+function drawMobius(){
+  if(!P.mob)return;
+  const ap=activePQ(); const p=ap.p, q=ap.q*ap.dir, N=1400;
+  const closed=mobIsClosed(p,q);
+  // 分段绘制以便按参数着色
+  const SEG=90;
+  ctx.lineWidth=2.4;
+  for(let s=0;s<SEG;s++){
+    const t0=s/SEG, t1=(s+1)/SEG;
+    ctx.beginPath();
+    for(let i=0;i<=8;i++){
+      const tt=t0+(t1-t0)*i/8;
+      const tau=tt*TAU;
+      const pt=mobiusPoint(tau, p, q);
+      const pr=project(pt);
+      // 随爆震相位缓慢推进，表现气流沿迹线流动
+      if(i===0)ctx.moveTo(pr.x,pr.y);else ctx.lineTo(pr.x,pr.y);
+    }
+    ctx.strokeStyle=rainbow(t0 + phase*0.05);
+    ctx.globalAlpha=closed?0.85:0.5;
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+
+  // 沿迹线运动的标记点（显示流向与绕行圈数）
+  const NM=Math.max(1,Math.round(Math.abs(p)));
+  ctx.fillStyle='rgba(255,255,255,0.95)';
+  for(let k=0;k<NM;k++){
+    const tau=((phase*0.6 + k/NM)%1)*TAU;
+    const pr=project(mobiusPoint(tau,p,Math.abs(q)));
+    ctx.beginPath();ctx.arc(pr.x,pr.y,Math.max(1.5,pr.sc*0.012),0,TAU);ctx.fill();
+  }
+
+  // 提示：非互质时不是单条闭合曲线
+  if(!closed){
+    ctx.fillStyle='rgba(255,120,120,0.9)';
+    ctx.font='12px system-ui';
+    ctx.fillText(`gcd(${Math.abs(p)},${Math.abs(q)})≠1 → 分裂为 ${gcd(Math.abs(p),Math.abs(q))} 条独立闭环`, 14, 22);
+  }
+}
+
+// ============ 气流粒子 ============
+let parts=[];
+function initParts(){parts=[];for(let i=0;i<420;i++)parts.push({u:Math.random()*TAU,v:Math.PI+(Math.random()-0.5)*1.6,sp:0.6+Math.random()*0.5});}
+function drawParts(dt){
+  if(!P.part)return;
+  const inner=Math.PI, S=spinSign();
+  ctx.fillStyle='rgba(120,220,255,0.85)';
+  for(const p of parts){
+    const target=inner+Math.sin(p.u*P.twist*P.bladeTwist)*1.15; // 沿导流片方向
+    // 环向前进：波锋推动 + 导流片施加的周向旋流分量（反旋时与波同向叠加）
+    const boost=1+waveIntensity(p.u)*2.2;
+    const swirl=P.flow*0.5*p.sp*(S<0? P.swirl*0.55 : -P.swirl*0.25);
+    let nu=p.u + (P.flow*0.5*p.sp*boost + swirl)*dt;
+    p.u=((nu%TAU)+TAU)%TAU;
+    p.v += (target-p.v)*0.08;
+    const pj=project(torus(p.u,p.v));
+    const s=Math.max(0.6,pj.sc*0.010);
+    ctx.beginPath();ctx.arc(pj.x,pj.y,s,0,TAU);ctx.fill();
+  }
+}
+
+// ============ 赤道缝喷流（等离子体）+ 中心锥 + 外包裹涡环 ============
+// 流向：内壁赤道缝径向甩出 → 撞到中心锥顶 → 沿锥面折转向下 → 射流剪切卷吸形成外涡环
+let jetGate=0;       // 当前全局喷注开通比例（时序诊断用）
+let jet=[];          // 赤道缝喷出的等离子体粒子
+let vparts=[];       // 外涡环粒子
+function initJet(){ jet=[]; P.randPhase=[]; for(let i=0;i<64;i++) P.randPhase.push(Math.random()); for(let i=0;i<560;i++) jet.push(newJet(true)); }
+function newJet(spread){
+  // 起点：涡环"顶面"入口环上的随机方位
+  return {th:Math.random()*TAU, life:spread?Math.random():0,
+          sp:0.85+Math.random()*0.4, st:0, x:0,y:0,z:0};
+}
+function initVort(){ vparts=[]; for(let i=0;i<600;i++) vparts.push(newVort(true)); }
+function newVort(spread){
+  const th=Math.random()*TAU, ps=Math.random()*TAU;
+  return {th, ps, sp:0.7+Math.random()*0.6, life:spread?Math.random():0};
+}
+// 外涡环：位于内环赤道面外侧，绕自身核心反向旋转，整体包裹内涡环
+function vortPoint(o){
+  const rr=P.vortR;
+  const cx=(R+rr)*Math.cos(o.th), cz=(R+rr)*Math.sin(o.th);
+  return {
+    x: cx + rr*Math.cos(o.ps)*Math.cos(o.th),
+    y: SLOT_Y - 0.55 + rr*Math.sin(o.ps),
+    z: cz + rr*Math.cos(o.ps)*Math.sin(o.th)
+  };
+}
+
+// 锥几何：以 y 轴为中心轴的旋转圆锥，底面圆在 y=SLOT_Y 平面（xz 平面），
+// 锥顶朝下（-y）。这才是真正的 3D 圆锥，而非三角扇面。
+function coneBaseR(){ return P.coneR; }
+// 锥面上一点：theta=绕轴方位角，t=0(底缘)→1(锥顶)
+function coneSurf(theta, t){
+  const rr=coneBaseR()*(1-t);
+  return {x:rr*Math.cos(theta), y:SLOT_Y - P.coneL*t, z:rr*Math.sin(theta)};
+}
+function drawCone(){
+  if(!P.cone) return;
+  const ap=coneApex();
+  const seg=56;
+  // ---- 侧面：相邻两母线 + 底缘弦 组成四边形，画家算法排序 ----
+  const faces=[];
+  for(let i=0;i<seg;i++){
+    const t0=i/seg, t1=(i+1)/seg, tm=(t0+t1)/2;
+    const a0=t0*TAU, a1=t1*TAU;
+    const b0=coneSurf(a0,0), b1=coneSurf(a1,0);   // 底缘两点
+    // 侧面四边形 b0-b1-ap
+    const c=coneSurf(tm*TAU,0.5);
+    faces.push({z:rotY(rotX(c,camTilt),camYaw).z, pts:[b0,b1,ap], kind:'side'});
+  }
+  // ---- 底面圆盘：扇形三角，封闭锥底 ----
+  for(let i=0;i<seg;i++){
+    const a0=i/seg*TAU, a1=(i+1)/seg*TAU, am=(a0+a1)/2;
+    const c=coneSurf(am,0);
+    faces.push({z:rotY(rotX(c,camTilt),camYaw).z, pts:[coneSurf(a0,0),coneSurf(a1,0),{x:0,y:SLOT_Y,z:0}], kind:'cap'});
+  }
+  faces.sort((a,b)=>a.z-b.z);
+  for(const f of faces){
+    const pr=f.pts.map(project);
+    ctx.beginPath();ctx.moveTo(pr[0].x,pr[0].y);
+    for(let k=1;k<3;k++)ctx.lineTo(pr[k].x,pr[k].y);
+    ctx.closePath();
+    if(f.kind==='cap'){ ctx.fillStyle='rgba(120,140,175,0.16)'; }
+    else { ctx.fillStyle='rgba(159,180,216,0.22)'; }
+    ctx.fill();
+    ctx.strokeStyle='rgba(159,180,216,0.4)'; ctx.lineWidth=0.8; ctx.stroke();
+  }
+  // ---- 底缘圆（实线，强调是圆的底面）----
+  ctx.strokeStyle='rgba(190,208,238,0.8)'; ctx.lineWidth=1.6;
+  ctx.beginPath();
+  for(let i=0;i<=seg;i++){ const pr=project(coneSurf(i/seg*TAU,0)); i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);}
+  ctx.closePath(); ctx.stroke();
+  // 几条可见母线（表现锥面扭转/立体感）
+  ctx.strokeStyle='rgba(159,180,216,0.35)'; ctx.lineWidth=1;
+  for(let k=0;k<8;k++){
+    const a=k/8*TAU, p0=project(coneSurf(a,0)), p1=project(ap);
+    ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y);ctx.stroke();
+  }
+  // 中心轴（虚线）+ 锥顶高亮
+  const apex=project(ap), topC=project({x:0,y:SLOT_Y,z:0});
+  ctx.setLineDash([5,5]); ctx.strokeStyle='rgba(159,180,216,0.5)'; ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(topC.x,topC.y);ctx.lineTo(apex.x,apex.y);ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='rgba(220,232,255,0.95)';
+  ctx.beginPath();ctx.arc(apex.x,apex.y,Math.max(2,apex.sc*0.016),0,TAU);ctx.fill();
+  ctx.font='11px system-ui'; ctx.fillText('锥顶',apex.x+8,apex.y+4);
+}
+
+function drawSlot(){
+  if(!P.slot) return;
+  // (a) 内壁缝：开在环面"内赤道"（最小半径 R-r 处，v=π），与锥底面同轴同心。
+  //     气流由此径向向内甩出，落到锥面 → 这才是正确的开缝位置（此前误开在底面 v=3π/2）。
+  ctx.strokeStyle='rgba(176,124,255,0.95)'; ctx.lineWidth=3;
+  ctx.beginPath();
+  for(let i=0;i<=180;i++){
+    const pr=project(torus(i/180*TAU,Math.PI));
+    i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle='rgba(176,124,255,0.22)'; ctx.lineWidth=9; ctx.stroke();
+
+  // (b) 涡环顶面：N 个入口绕中心轴做圆周阵列（每个入口是一小段切向开口）
+  const N=Math.max(1,Math.round(P.inletN));
+  const arc=TAU/N*0.5;                 // 每个入口占的方位角宽度
+  for(let k=0;k<N;k++){
+    const th0=k/N*TAU;
+    ctx.strokeStyle='rgba(74,255,208,0.95)'; ctx.lineWidth=2.6;
+    ctx.beginPath();
+    for(let i=0;i<=24;i++){
+      const th=th0-arc/2 + arc*i/24;
+      const pr=project(inletPoint(th));
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+    // 入口切向箭头：显示该入口的注入方向，亮度=当前喷射门控（直观看到"轮流/同步"）
+    const g = P.slot ? inletGate(k,N) : 0;
+    const a=inletPoint(th0), t=inletTangent(th0);
+    const L=0.16*P.vortR*4;
+    const p0=project(a), p1=project({x:a.x+t.x*L, y:a.y+t.y*L, z:a.z+t.z*L});
+    ctx.strokeStyle=`rgba(74,255,208,${0.18+0.75*g})`;
+    ctx.lineWidth=1.2+1.8*g;
+    ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y);ctx.stroke();
+    // 喷射中的入口画亮点
+    if(g>0.05){
+      ctx.fillStyle=`rgba(180,255,235,${g})`;
+      ctx.beginPath();ctx.arc(p0.x,p0.y,2+2.5*g,0,TAU);ctx.fill();
+    }
+  }
+  // 标注
+  const lab=project(inletPoint(0));
+  ctx.fillStyle='rgba(74,255,208,0.95)'; ctx.font='11px system-ui';
+  const nOpen=Math.round(jetGate*N);
+  ctx.fillText(`顶面入口 ×${N} · 喷射中 ${nOpen}`, lab.x+10, lab.y-6);
+}
+
+// ---- 喷注时序：返回第 i 个入口在当前相位的喷射门控 0..1 ----
+// 相位基准：爆震波角位置 phase*waveDir。injSync=1 时完全锁定波锋，0 时为自持固定频率。
+function inletGate(i, N){
+  const th = i/N*TAU;                       // 该入口的方位角
+  // 相对相位：与爆震波的角距（0 = 波锋正压在该入口上）
+  const dAng = Math.abs(((th - phase*P.waveDir + Math.PI)%TAU) - Math.PI);
+  const wavePhase = 1 - dAng/Math.PI;        // 波锋接近度 0..1
+  let cmd;                                   // 该入口的喷射指令相位 0..1
+  switch(P.injMode){
+    case 'sync':    cmd = wavePhase;  break;                    // 同步：随波锋逐个触发
+    case 'seq':     cmd = ((i/N) - phase)%1; if(cmd<0)cmd+=1; break;      // 顺序追波
+    case 'counter': cmd = ((1 - i/N) - phase)%1; if(cmd<0)cmd+=1; break; // 反向追波
+    case 'alt':     cmd = ((i%2? 0.5:0) - phase)%1; if(cmd<0)cmd+=1; break; // 交替
+    default:        cmd = P.randPhase[i];     break;            // 随机
+  }
+  // 锁定强度：在"波锋同步"与"自身时序"之间混合
+  const mixed = cmd*(1-P.injSync) + wavePhase*P.injSync;
+  const d = Math.abs(((mixed + Math.PI)%TAU) - Math.PI)/Math.PI; // 到喷射中心的归一化距离
+  const open = d < P.duty*0.5 ? 1 : 0;
+  // 占空比过渡平滑，避免硬边
+  const edge = Math.min(1, Math.max(0, (P.duty*0.5 - d)/0.06));
+  return open*edge;
+}
+
+// ---- 流体参数派生量：比热比 → 爆震强度；背压 → 膨胀/卷吸 ----
+function gammaFactor(){ return (P.gamma-1)/(1.25-1); }        // >1 做功能力更强
+function ambFactor(){ return Math.max(0.35, 2-P.ambP); }       // 背压越低，膨胀与卷吸越充分
+
+// 涡环核心轮廓（结构线：不依赖发光粒子，关闭粒子后仍能看到涡环几何）
+function drawVortexOutline(){
+  ctx.strokeStyle=`rgba(74,255,208,${0.35+0.4*Math.min(1,Gamma)})`;
+  ctx.lineWidth=1.2+1.6*Math.min(1,Gamma);
+  for(const ps of [Math.PI/2, -Math.PI/2]){
+    ctx.beginPath();
+    for(let i=0;i<=140;i++){
+      const pr=project(vortexCorePoint(i/140*TAU, ps));
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawJet(dt){
+  if(!P.slot) return;
+  const spd=P.slotP, ang=P.inletAng*Math.PI/180, N=Math.max(1,Math.round(P.inletN));
+  // 各入口当前门控（同时用于渲染与统计）
+  let gates=0;
+  for(let i=0;i<N;i++) gates+=inletGate(i,N);
+  jetGate = gates/N;
+  ctx.globalCompositeOperation='lighter';
+  for(const p of jet){
+    if(p.st===0){
+      // ---- 阶段0：从赤道缝甩出 → 落到锥底缘 → 严格沿锥面母线滑向锥顶（下洗） ----
+      p.life += dt*1.5;
+      const t=Math.min(1,p.life);
+      // 全程贴着真实锥面：半径随 t 从锥底 coneBaseR 线性收缩到 0（锥顶），y 同步下降
+      const sp=coneSurf(p.th, t);
+      p.x=sp.x; p.y=sp.y; p.z=sp.z;
+      const c=project(p);
+      ctx.fillStyle=`rgba(190,140,255,${(1-t)*0.85})`;
+      ctx.beginPath();ctx.arc(c.x,c.y,Math.max(0.7,c.sc*0.010),0,TAU);ctx.fill();
+      if(t>=1){
+        // 到达锥顶后向下形成射流核心，再送入涡环入口
+        const Nn=Math.max(1,Math.round(P.inletN));
+        const idx=Math.round(p.th/TAU*Nn)%Nn;
+        if(inletGate(idx,Nn) <= 0.02){ p.life=0; }   // 阀门关闭 → 重新等待
+        else {
+          p.st=1; p.life=0; p.idx=idx;
+          p.th=idx/Nn*TAU;
+          const ip=inletPoint(p.th); p.x=ip.x;p.y=ip.y;p.z=ip.z;
+        }
+      }
+    } else {
+      // ---- 阶段1：沿入流角切入涡环，绕核心卷绕 ----
+      // 供气压力↑ → 喷注动量与穿透深度↑；背压↑ → 膨胀不足，穿透下降
+      const pen=(0.7+0.6*spd)*P.feedP*ambFactor();
+      p.life += dt*pen;
+      const t=inletTangent(p.th);
+      // 入流角：0°=纯切向（环量最大、掺混弱）；90°=径直冲入（环量抵消）
+      const inward={x:-Math.cos(p.th), y:0, z:-Math.sin(p.th)};
+      const vx=t.x*Math.cos(ang)+inward.x*Math.sin(ang);
+      const vy=t.y*Math.cos(ang)+inward.y*Math.sin(ang);
+      const vz=t.z*Math.cos(ang)+inward.z*Math.sin(ang);
+      // 比热比影响膨胀做功能力 → 入流动量；粘性/掺混决定卷入效率
+      const k=p.life*0.9*gammaFactor()*(0.6+0.8*P.viscosity);
+      p.x+=vx*k*dt*1.6; p.y+=vy*k*dt*1.6; p.z+=vz*k*dt*1.6;
+      const c=project(p);
+      ctx.fillStyle=`rgba(120,255,225,${Math.max(0,1-p.life)*0.8*P.feedP})`;
+      ctx.beginPath();ctx.arc(c.x,c.y,Math.max(0.6,c.sc*0.0085),0,TAU);ctx.fill();
+      if(p.life>=1) Object.assign(p,newJet(false));
+    }
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+
+// 锥面在高度 y 处的半径
+
+
+// 外涡环粒子（绕核心做环向自转 th 推进 + 绕截面 ps 自旋）
+// ---- 涡环环量动态：Γ 由喷注建立、被耗散削弱 ----
+let Gamma=0;                      // 归一化环量（0..~1.5）
+let vortSpin=0;                   // 涡环自转角相位（累积）
+function updateVortex(dt){
+  const N=Math.max(1,Math.round(P.inletN));
+  const ia=P.inletAng*Math.PI/180;
+  // 入流角效率：切向分量建立环量，法向分量互相抵消
+  const etaAng=Math.max(0,Math.cos(ia));
+  // 顶面位置因子
+  const etaPos=Math.max(0,Math.sin(-P.inletPsi));
+  // 时序效率：顺序/反向追波能持续"喂"涡环，同步喷射则瞬时冲击但间歇期长
+  const seqEff = (P.injMode==='seq'||P.injMode==='counter')? 1.15
+               : (P.injMode==='sync')? 0.9
+               : (P.injMode==='alt')? 0.8 : 0.6;
+  // 占空比：过小喂不足，过大则各入口射流互相干扰
+  const dutyEff = 1 - Math.abs(P.duty-0.55)*1.1;
+  const nFac = Math.min(1, 0.5+0.5*N/12);
+  // 奇偶对称性：奇数入口无正对配对 → 净方位不平衡，自发选定转向，环量建立更干净（+）；
+  //             偶数入口对径成对 → 射流相位相反部分抵消，环量略低但力平衡、振动小。
+  const parityFac = (N%2===1) ? 1.12 : 0.94;
+  const feed = P.vortS * P.slotP * P.feedP * (0.5+0.5*coh) * (0.75+0.25*P.fireP)
+             * etaAng * etaPos * seqEff * Math.max(0,dutyEff) * nFac * parityFac * ambFactor();
+  const dGamma = feed*dt*0.55 - P.swirlDecay*dt*Gamma*(0.4+0.6*P.viscosity);
+  Gamma = Math.max(0, Math.min(1.6, Gamma + dGamma));
+  // 涡环自转角速度 ∝ 环量 / 环半径²
+  vortSpin += dt*Gamma*1.2/(0.2+P.vortR*P.vortR*4);
+}
+function wrapRatio(){ return Math.min(100, Gamma/1.2*100); }
+
+// 外涡环（淡蓝青扭带）：根因修正——与 drawVortexOutline / inletPoint 同源使用
+// VORT_CORE_R()=(R-r)+vortR=0.96，紧贴原涡环内壁缠绕；不再用 R+P.vortR=1.30
+// 另起一套导致带条脱离内壁、横切环体的错位半径。
+// 截面为在子午面 (er,ey) 内旋转的椭圆，长轴方向按环向缓慢扭转 → 连续贴壁螺旋带。
+function vortexRibbonPoint(th, lat, ang, eA, eB){
+  const cr=VORT_CORE_R();
+  const xi = Math.cos(ang)*eA*lat;          // 径向偏移（沿 er）
+  const ze = Math.sin(ang)*eB*lat;          // 竖直偏移（沿 ey）
+  const rr = cr + xi;
+  return {x:rr*Math.cos(th), y:VORTEX_CY()+ze, z:rr*Math.sin(th)};
+}
+function drawVortex(dt){
+  if(!P.vort) return;
+  const NR=140, NW=8, grid=[];
+  const eA=P.vortR*(0.48+0.34*Math.min(1,Gamma));   // 长半轴 ∝ 环量（贴壁、不穿出环体）
+  const eB=P.vortR*0.40;
+  for(let i=0;i<=NR;i++){
+    const th=i/NR*TAU, row=[];
+    const ang=th*(1.0+1.2*Math.min(1,Gamma)) + tGlobal*0.45;  // 沿内壁缓慢扭转
+    for(let j=0;j<=NW;j++){
+      row.push(project(vortexRibbonPoint(th,(j/NW*2-1),ang,eA,eB)));
+    }
+    grid.push(row);
+  }
+  const quads=[];
+  for(let i=0;i<NR;i++) for(let j=0;j<NW;j++){
+    const a=grid[i][j], b=grid[i][j+1], c=grid[i+1][j+1], d=grid[i+1][j];
+    quads.push({z:(a.z+b.z+c.z+d.z)/4, a,b,c,d});
+  }
+  quads.sort((m,n)=>m.z-n.z);
+  ctx.globalCompositeOperation='lighter';
+  for(const q of quads){
+    const inten=Math.min(1,Gamma)*0.8+0.12;
+    ctx.fillStyle=`rgba(${40+90*inten|0},${235-30*inten|0},${210+35*inten|0},${(0.06+0.10*inten).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(q.a.x,q.a.y);ctx.lineTo(q.b.x,q.b.y);
+    ctx.lineTo(q.c.x,q.c.y);ctx.lineTo(q.d.x,q.d.y);
+    ctx.closePath();ctx.fill();
+  }
+  // 两条贴壁螺旋亮边（明确带条走向，而非散片）
+  for(const sgn of [1,-1]){
+    ctx.strokeStyle=`rgba(74,255,208,${0.28+0.42*Math.min(1,Gamma)})`;
+    ctx.lineWidth=1.1+1.4*Math.min(1,Gamma);
+    ctx.beginPath();
+    for(let i=0;i<=140;i++){
+      const th=i/140*TAU;
+      const ang=th*(1.0+1.2*Math.min(1,Gamma)) + tGlobal*0.45;
+      const pr=project(vortexRibbonPoint(th,sgn,ang,eA,eB));
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation='source-over';
+  // 涡管上下边缘轮廓（与入口/核心同源）
+  ctx.strokeStyle=`rgba(74,255,208,${0.22+0.4*Math.min(1,Gamma)})`;
+  ctx.lineWidth=1.2+2.0*Math.min(1,Gamma);
+  for(const sgn of [1,-1]){
+    ctx.beginPath();
+    for(let i=0;i<=120;i++){
+      const th=i/120*TAU, pr=project(vortexCorePoint(th, sgn>0?Math.PI/2:-Math.PI/2));
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+  }
+}
+
+// ============ 紫缝下喷火 + 俄罗斯套娃式多级环套环涡环（可视化设想）============
+// k=0 是原涡环（drawVortex 已绘）；k>=1 是紫缝下喷火逐层卷起的新涡环。
+// 每一层都是绕中心轴闭合的环形涡环：核心半径逐层增大、中心逐层下移、截面逐层变粗 → 套娃包络。
+// 与火箭尾焰的直线多级马赫环不同：这里没有轴向平直激波盘，而是层层包裹的同心环套环。
+// HSV → rgba（h 为度数 0..360，s/v 为 0..1）
+function hsv(h,s,v,a=1){
+  h=((h%360)+360)%360; const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x;} else if(h<120){r=x;g=c;} else if(h<180){g=c;b=x;}
+  else if(h<240){g=x;b=c;} else if(h<300){r=x;b=c;} else {r=c;b=x;}
+  return `rgba(${Math.round((r+m)*255)},${Math.round((g+m)*255)},${Math.round((b+m)*255)},${a})`;
+}
+// 三套火带阵列的色相区间（金橙主阵列 / 品紫阵列 / 青绿阵列），可用 hueShift 整体旋转
+const BAND_SET_HUES = [ [16, 48], [285, 325], [162, 198] ];
+const NEST_COLORS = [
+  [74,255,208],     // k=0 原涡环：青绿
+  [255,154,60],     // k=1 第 2 层：火卷起的橙金
+  [200,124,255],    // k=2 第 3 层：紫
+  [255,210,74],     // k=3 第 4 层：金黄
+  [130,200,255]     // k=4 第 5 层：淡蓝
+];
+// ---- 子午面 (r,y) 严格嵌套判据（大环截面 ⊃ 中环截面 ⊃ 小环截面）----
+// D_k = { (r,y) : (r-cr_k)^2 + (y-cy_k)^2 <= tube_k^2 }，绕 y 轴回转成环面涡环。
+// 外环完整包住内环 ⇔ dist(C_k, C_{k-1}) + tube_{k-1} + gap <= tube_k。
+// 下面按这个不等式逐层递推，而非仅把各层向外向下错开贴边。
+// 物理依据：环形燃烧室的下喷火核驱动外侧回流涡胞；相邻同轴涡环反向环量
+// （剪切层两侧涡量反号），避免同向环的合并 / leapfrogging 破坏嵌套。
+function nestParams(){
+  const sp = Math.max(0.5, P.nestSpread);
+  return {
+    cr0: VORT_CORE_R(),          // 与 drawVortex 同源：原涡环核心圆半径
+    a0:  P.vortR * 0.90,         // 原涡环截面半径
+    cy0: VORTEX_CY(),
+    dr:  0.055 * sp,             // 每外扩一层：核心圆向外（12 层总外径仍可完整入镜）
+    dy:  0.022 * sp,             // 受下喷火拖曳，核心圆微向下
+    gap: 0.004 * sp              // 层间剪切间隙（严格 > 0；12 层仍有余量）
+  };
+}
+function nestLayer(k){
+  const q = nestParams();
+  if(k===0) return {cr:q.cr0, cy:q.cy0, tube:q.a0, k:0, dir:1};
+  const distStep = Math.hypot(q.dr, q.dy);
+  return {
+    cr:   q.cr0 + k*q.dr,
+    cy:   q.cy0 - k*q.dy,
+    tube: q.a0 + k*(distStep + q.gap),   // 每层增量 = 中心位移 + 内环截面 + 剪切间隙
+    k,
+    dir: (k % 2 ? -1 : 1)                // 相邻层反向环量
+  };
+}
+// 返回每一层的嵌套余量（>0 即外环截面严格包含内环截面），供界面与 QA 核验
+function nestContainment(){
+  const out=[];
+  for(let k=1;k<P.nestN;k++){
+    const a=nestLayer(k), b=nestLayer(k-1);
+    const dist=Math.hypot(a.cr-b.cr, a.cy-b.cy);
+    out.push({k, dist, aInner:b.tube, aOuter:a.tube,
+      margin: a.tube - (b.tube + dist), hole: a.cr - a.tube, dirOpp: a.dir*b.dir < 0});
+  }
+  return out;
+}
+// 截面形变：内层近圆（强自旋转轴对称化），外层受环向剪切与相邻反向环量拉伸，
+// 椭圆(2次)+轻三叶(3次)谐波沿环向缓慢扭转。形变恒为非负外凸（bulge ≥ 0），
+// 因此任意外层截面都包含其内切圆 D_k，严格包裹判据仍成立。
+function ringBulge(L, th, phi){
+  const s=Math.min(1, L.k/Math.max(1,P.nestN-1));
+  if(s<=0) return 0;
+  const twist=th*(1+0.8*s) + tGlobal*0.22*L.dir;
+  return s*(0.14*(1+Math.cos(2*(phi-twist)))*0.5 + 0.06*(1+Math.cos(3*phi+twist*0.7))*0.5);
+}
+function ringPoint(L, th, phi){
+  const rho = L.tube*(1 + ringBulge(L, th, phi));
+  const rr = L.cr + rho*Math.cos(phi);
+  return {x: rr*Math.cos(th), y: L.cy + rho*Math.sin(phi), z: rr*Math.sin(th)};
+}
+function spiralPoint(L, th, phi0){
+  const tw = th*(1.0 + 1.2*Math.min(1,Gamma)) + vortSpin*1.4 + L.k*0.8;
+  return ringPoint(L, th, phi0 + tw);
+}
+function quadBez(a,b,c,t){
+  const s=1-t;
+  return {x:s*s*a.x+2*s*t*b.x+t*t*c.x,
+          y:s*s*a.y+2*s*t*b.y+t*t*c.y,
+          z:s*s*a.z+2*s*t*b.z+t*t*c.z};
+}
+function drawNestedVortices(){
+  if(!P.nest || P.nestN < 2) return;
+  const NR=96, NW=10;
+  ctx.globalCompositeOperation='source-over';   // 12 层轮廓用正常混合，避免 lighter 叠加把锥顶冲成白团
+  // 由外向内画：12 层同心严格嵌套，外环细轮廓、内环柔光，层次通透不白爆
+  for(let k=P.nestN-1;k>=1;k--){
+    const L=nestLayer(k), col=NEST_COLORS[k%NEST_COLORS.length];
+    const inten=Math.min(1.15, 0.35+0.55*Gamma+0.25*P.fireP);
+    const fade=1/(1+0.20*(k-1));
+    if(k<=5){
+      const grid=[];
+      for(let i=0;i<=NR;i++){
+        const th=i/NR*TAU, row=[];
+        for(let j=0;j<=NW;j++) row.push(project(ringPoint(L,th,(j/NW*2-1)*Math.PI)));
+        grid.push(row);
+      }
+      const quads=[];
+      for(let i=0;i<NR;i++) for(let j=0;j<NW;j++){
+        const a=grid[i][j], b=grid[i][j+1], c=grid[i+1][j+1], d=grid[i+1][j];
+        quads.push({z:(a.z+b.z+c.z+d.z)/4,a,b,c,d,edge:Math.abs(j/NW*2-1)});
+      }
+      quads.sort((m,n)=>m.z-n.z);
+      for(const q of quads){
+        const al=(0.03+0.09*(1-q.edge))*inten*fade;
+        ctx.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},${Math.min(0.35,al).toFixed(3)})`;
+        ctx.beginPath();ctx.moveTo(q.a.x,q.a.y);ctx.lineTo(q.b.x,q.b.y);
+        ctx.lineTo(q.c.x,q.c.y);ctx.lineTo(q.d.x,q.d.y);ctx.closePath();ctx.fill();
+      }
+    }
+    // 全部层的外缘 / 内缘同心轮廓（12 层同心环一眼可数）
+    for(const phi of [0, Math.PI]){
+      ctx.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},${Math.min(0.78,(0.34+0.36*inten)*fade).toFixed(3)})`;
+      ctx.lineWidth=(k<=3?1.6:0.95)*fade+0.35;
+      ctx.beginPath();
+      for(let i=0;i<=NR;i++){
+        const pr=project(ringPoint(L,i/NR*TAU,phi));
+        i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+      }
+      ctx.closePath();ctx.stroke();
+    }
+    // 子午截面轮廓圆（th=0 / th=π）只标前 4 层，12 层全局嵌套见右上角剖视
+    if(k<=4){
+      for(const th of [0, Math.PI]){
+        ctx.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},${Math.min(0.80,(0.36+0.32*inten)*fade).toFixed(3)})`;
+        ctx.lineWidth=1.0+0.7*fade;
+        ctx.beginPath();
+        for(let i=0;i<=48;i++){
+          const pr=project(ringPoint(L,th,i/48*TAU));
+          i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+        }
+        ctx.closePath();ctx.stroke();
+      }
+    }
+    // 各层涡环内壁（phi≈π，朝向中心轴一侧）的螺旋流丝：
+    // 实体导流片只装在第一环硬件内壁；外层是流体涡环，用螺旋涡量丝表达同样的旋流卷吸，手性随层反号
+    ctx.strokeStyle=`rgba(${Math.min(255,col[0]+25)},${Math.min(255,col[1]+25)},${Math.min(255,col[2]+25)},${Math.min(0.65,(0.24+0.24*inten)*fade).toFixed(3)})`;
+    ctx.lineWidth=0.85+0.55*fade;
+    ctx.beginPath();
+    for(let i=0;i<=NR;i++){
+      const th=i/NR*TAU;
+      const phi=Math.PI + L.dir*0.55*Math.sin(th*(1.0+1.2*Math.min(1,Gamma))+vortSpin*1.4+k*0.7);
+      const pr=project(ringPoint(L,th,phi));
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+    // 只标中环与最外层（避免 12 层文字重叠）
+    if(k===1 || k===P.nestN-1){
+      const tag=project(ringPoint(L,2.65,0));
+      const role = k===P.nestN-1 ? `大环（第 ${k+1} 层）` : '中环（第 2 层）';
+      ctx.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},0.88)`;
+      ctx.font='10px system-ui'; ctx.fillText(role,tag.x+6,tag.y-4);
+    }
+  }
+  ctx.globalCompositeOperation='source-over';
+  if(P.nestN>=4) drawReturnLoop();
+  drawMeridionalInset();
+}
+
+// 第 12 层大回流闭合通道（师绘黄线）：锥顶相接 → 下外大回环 → 从外返回第一环涡环顶上
+function returnLoopPath(){
+  const L=nestLayer(P.nestN-1), ap=coneApex(), bot=L.cy-L.tube;
+  return [
+    {r:0.03,  y:ap.y-0.03},                         // 锥顶相接
+    {r:0.14,  y:ap.y-0.24},                         // 先竖直下喷一小段
+    {r:0.55,  y:ap.y-0.46},                         // 平滑向外弯折（非直线射线）
+    {r:1.35,  y:bot-0.02},                          // 下外弧
+    {r:L.cr+L.tube*0.65, y:bot+0.16},               // 外下侧圆润回卷
+    {r:L.cr+L.tube+0.04, y:L.cy-0.06},              // 最外缘
+    {r:L.cr+L.tube*0.55, y:L.cy+L.tube*0.72},       // 外上方折返
+    {r:L.cr*0.72,        y:L.cy+L.tube+0.03},       // 上弧顶
+    {r:VORT_CORE_R(),    y:VORTEX_CY()+0.32}        // 返回第一环涡环顶上
+  ];
+}
+function crPoint(pts,u){
+  const n=pts.length-1, s=Math.min(n-1e-6,Math.max(0,u*n)), i=Math.floor(s), t=s-i;
+  const p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[Math.min(n,i+1)], p3=pts[Math.min(n,i+2)];
+  const f=(a,b,c,d)=>0.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+  return {r:f(p0.r,p1.r,p2.r,p3.r), y:f(p0.y,p1.y,p2.y,p3.y)};
+}
+function drawReturnLoop(){
+  const pts=returnLoopPath(), N=72;
+  ctx.globalCompositeOperation='lighter';
+  // 只沿左右子午面（th=0 / π）及微偏角绘制，避免 th=π/2 投影成中心竖线
+  const az=[0, Math.PI, 0.32, Math.PI+0.32];
+  for(let s=0;s<az.length;s++){
+    const th=az[s] + tGlobal*0.02;
+    const main=s<2;
+    ctx.strokeStyle=main?'rgba(255,206,92,0.48)':'rgba(255,206,92,0.18)';
+    ctx.lineWidth=main?1.7:1.0;
+    ctx.beginPath();
+    for(let i=0;i<=N;i++){
+      const q=crPoint(pts,i/N);
+      const pr=project({x:q.r*Math.cos(th),y:q.y,z:q.r*Math.sin(th)});
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+    for(let m=0;m<5;m++){
+      const u=(tGlobal*0.10 + m/5 + s*0.06)%1, q=crPoint(pts,u);
+      const pr=project({x:q.r*Math.cos(th),y:q.y,z:q.r*Math.sin(th)});
+      ctx.fillStyle=`rgba(255,236,160,${(0.75*(1-0.35*u)).toFixed(3)})`;
+      ctx.beginPath();ctx.arc(pr.x,pr.y,Math.max(1.0,pr.sc*0.012),0,TAU);ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+
+// 右上角「子午面剖视」：把严格嵌套的大⊃中⊃小截面圆盘画出来，几何一目了然
+function drawMeridionalInset(){
+  if(W/devicePixelRatio < 620) return;
+  const s=Math.min(W,H)/560;
+  const boxW=166*s, boxH=146*s, x0=W-boxW-14*s, y0=14*s;
+  ctx.save();
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='rgba(7,12,26,0.84)';
+  ctx.strokeStyle='rgba(110,160,210,0.38)';
+  ctx.lineWidth=Math.max(1,s);
+  ctx.fillRect(x0,y0,boxW,boxH); ctx.strokeRect(x0,y0,boxW,boxH);
+  ctx.fillStyle='rgba(190,215,245,0.92)';
+  ctx.font=`${Math.round(10*s)}px system-ui`;
+  ctx.fillText('子午面剖视 · 大环 ⊃ 中环 ⊃ 小环', x0+8*s, y0+15*s);
+  const q=nestParams();
+  const scale=(46*s)/(q.a0 + (P.nestN-1)*(Math.hypot(q.dr,q.dy)+q.gap) + 0.08);
+  const ox=x0+30*s, oy=y0+74*s;         // 对称轴（r=0）放在左侧
+  ctx.strokeStyle='rgba(130,175,215,0.45)'; ctx.lineWidth=Math.max(0.8,0.8*s);
+  ctx.beginPath();ctx.moveTo(ox,y0+24*s);ctx.lineTo(ox,y0+boxH-10*s);ctx.stroke();
+  for(let k=P.nestN-1;k>=0;k--){
+    const L=nestLayer(k), col=NEST_COLORS[k%NEST_COLORS.length];
+    const cx=ox+L.cr*scale, cy=oy-(L.cy-q.cy0)*scale, rr=L.tube*scale;
+    const fade=1/(1+0.14*k);
+    ctx.beginPath();ctx.arc(cx,cy,rr,0,TAU);
+    if(k<=3){ctx.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},0.08)`;ctx.fill();}
+    ctx.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},${(0.90*fade).toFixed(3)})`;
+    ctx.lineWidth=Math.max(0.7,(k<=3?1.3:0.75)*s);
+    ctx.stroke();
+    if(k===0 || k===1 || k===P.nestN-1){
+      const role=k===0?'小环':(k===P.nestN-1?`第 ${k+1} 层·大环`:'中环');
+      ctx.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},0.95)`;
+      if(cx+rr+30*s < x0+boxW-4*s) ctx.fillText(role, cx+rr+3*s, cy+(k===0?-4:5)*s);
+    }
+  }
+  ctx.fillStyle='rgba(150,180,215,0.80)';
+  ctx.font=`${Math.round(9*s)}px system-ui`;
+  ctx.fillText('相邻层反向环量 · 层间留剪切间隙', x0+8*s, y0+boxH-7*s);
+  ctx.restore();
+}
+
+// 层间卷吸流丝：把"锥顶下喷火 → 第2层 → 第3层 …"的翻卷链条画出来
+function drawNestStrands(){
+  const nStr=6;
+  ctx.globalCompositeOperation='lighter';
+  for(let k=P.nestN-1;k>=1;k--){
+    if(k>3 && k!==P.nestN-1) continue;   // 12 层时只连最外层与内三层，避免流丝过密
+    const L=nestLayer(k), col=NEST_COLORS[k%NEST_COLORS.length];
+    const Lin=nestLayer(k-1);
+    for(let i=0;i<nStr;i++){
+      const th=i/nStr*TAU + tGlobal*0.10*L.dir;
+      let A,B,C;
+      if(k===P.nestN-1){
+        // 锥顶下喷末端 → 紧凑向外侧上卷 → 卷起最外层大回流涡环（下缘）
+        A={x:0.12*Math.cos(th), y:SLOT_Y-P.coneL-0.24, z:0.12*Math.sin(th)};
+        C=ringPoint(L,th,-Math.PI*0.68);
+        B={x:(L.cr*0.62)*Math.cos(th+0.18*L.dir), y:(A.y+C.y)/2-0.06, z:(L.cr*0.62)*Math.sin(th+0.18*L.dir)};
+      } else {
+        // 外一层内缘剪切 → 卷起内一层（反向环量）
+        A=ringPoint(L,th,-Math.PI*0.68);
+        C=ringPoint(Lin,th,-Math.PI*0.68);
+        B={x:((L.cr+Lin.cr)/2)*Math.cos(th+0.14*L.dir), y:(A.y+C.y)/2-0.06, z:((L.cr+Lin.cr)/2)*Math.sin(th+0.14*L.dir)};
+      }
+      const pa=project(A), pb=project(B), pc=project(C);
+      ctx.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},0.16)`;
+      ctx.lineWidth=1.0;
+      ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.quadraticCurveTo(pb.x,pb.y,pc.x,pc.y);ctx.stroke();
+    }
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+
+// 上方半透明网格锥罩（对应元宝图的倒锥罩，结构层）
+function drawUpperCanopy(){
+  if(!P.canopy) return;
+  const topY=0.95, topR=1.30, botR=P.coneR;
+  const cPoint=(th,t)=>{
+    const rr=topR+(botR-topR)*t, y=topY*(1-t)+SLOT_Y*t;
+    return {x:rr*Math.cos(th), y, z:rr*Math.sin(th)};
+  };
+  const NS=40, NT=8, cells=[];
+  for(let i=0;i<NS;i++){
+    const th0=i/NS*TAU, th1=(i+1)/NS*TAU;
+    for(let j=0;j<NT;j++){
+      const t0=j/NT, t1=(j+1)/NT, tm=(t0+t1)/2;
+      const c=cPoint((th0+th1)/2,tm);
+      cells.push({z:rotY(rotX(c,camTilt),camYaw).z,pts:[cPoint(th0,t0),cPoint(th1,t0),cPoint(th1,t1),cPoint(th0,t1)]});
+    }
+  }
+  cells.sort((a,b)=>a.z-b.z);
+  for(const cl of cells){
+    const pr=cl.pts.map(project);
+    ctx.fillStyle='rgba(70,110,145,0.055)';
+    ctx.beginPath();ctx.moveTo(pr[0].x,pr[0].y);
+    for(let k=1;k<4;k++)ctx.lineTo(pr[k].x,pr[k].y);
+    ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(130,180,215,0.18)';ctx.lineWidth=0.6;ctx.stroke();
+  }
+  for(const [t,col,lw] of [[0,'rgba(140,190,225,0.45)',1.2],[1,'rgba(190,225,250,0.65)',1.6]]){
+    ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();
+    for(let i=0;i<=120;i++){
+      const pr=project(cPoint(i/120*TAU,t));
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.closePath();ctx.stroke();
+  }
+  const a=project({x:0,y:topY,z:0}), b=project({x:0,y:SLOT_Y-P.coneL,z:0});
+  ctx.strokeStyle='rgba(140,200,235,0.18)';ctx.lineWidth=0.8;
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+}
+
+// 火带阵列：每条沿锥面螺旋下行，阵列 g 决定 HSV 色相区间（金橙 / 品紫 / 青绿）
+// 内壁黄扭带 v(u)=π+A·sin(κu+φ_k) 与紫色出口缝（v=π, r=R−r=coneBaseR）的交点
+// 与 drawFlames 共用同一 A/κ/N：锥面黄带从这些交点出发，切线斜率 dθ/dy 连续 → 丝滑衔接
+function flameSlotCrossings(){
+  const A=1.15, kap=P.twist*P.bladeTwist, N=Math.max(1,Math.round(P.flameArms));
+  if(Math.abs(kap)<1e-4) return [];
+  const period=Math.PI/Math.abs(kap), out=[];
+  for(let k=0;k<N;k++){
+    const phi=k/N*TAU;
+    let u=((-phi/kap)%period+period)%period;
+    for(;u<TAU-1e-5;u+=period){
+      const cos=Math.cos(kap*u+phi);
+      // dy_down/du = r·A·κ·cos ⇒ dθ/dy_down = 1/(r·A·κ·cos)
+      out.push({u, arm:k, kTheta:1/(r*A*kap*cos), cos});
+    }
+  }
+  return out.sort((a,b)=>a.u-b.u);
+}
+// 只取同向过缝（cos>0）的交点作为锥面主黄带：约 6~7 条同手性螺旋，
+// 与 _7.html 的 5 条黄色扭带一样干净顺滑，不因交错叠加而发白
+function coneSlotCrossings(){ return flameSlotCrossings().filter(c => c.cos > 0); }
+function bandPoint(g,k,t,nB){
+  nB = nB || P.bandN;
+  const cross = (g===0 && P.flameOn && P.flame) ? coneSlotCrossings() : [];
+  let th, rr;
+  if(cross.length){
+    const c=cross[k%cross.length];
+    // t=0 精确落在内壁扭带与紫缝的交点，且 dθ/dy 与内壁扭带同斜率
+    th = c.u + c.kTheta*P.coneL*t + tGlobal*0.06*t*t;   // t² 漂移保证 t=0 处斜率严格连续
+    rr = Math.max(0.008, coneBaseR()*(1-t));
+  } else {
+    const dir = (g===1 ? -1 : 1);
+    const th0 = k/nB*TAU + g*TAU/(nB*3);
+    th = th0 + dir*(P.bandTwist + 0.32*g)*t*TAU + dir*tGlobal*0.22*t;
+    rr = Math.max(0.008, coneBaseR()*(1-t)*(1-0.035*g));
+  }
+  return {x:rr*Math.cos(th), y:SLOT_Y-P.coneL*t, z:rr*Math.sin(th)};
+}
+function bandHue(g,k,nB){
+  nB = nB || P.bandN;
+  const rng=BAND_SET_HUES[g%BAND_SET_HUES.length];
+  const base = rng[0] + (rng[1]-rng[0])*(k/Math.max(1,nB-1));
+  return 32 + (base-32)*P.hueSpan + P.hueShift;
+}
+function bandRibbon(g,k,nB,wMul,aMul,white){
+  const N=18, pts=[];
+  for(let s=0;s<=N;s++) pts.push(project(bandPoint(g,k,s/N,nB)));
+  const left=[],right=[];
+  const glow=0.85+0.15*Math.sin(tGlobal*3.5+k*0.9+g);
+  for(let s=0;s<=N;s++){
+    const a=pts[Math.max(0,s-1)], b=pts[Math.min(N,s+1)];
+    const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1;
+    const nx=-dy/L, ny=dx/L, t=s/N;
+    const w=(1-0.90*t)*wMul*glow;               // 锥尖快速收细，避免汇聚白爆
+    left.push({x:pts[s].x+nx*w,y:pts[s].y+ny*w});
+    right.push({x:pts[s].x-nx*w,y:pts[s].y-ny*w});
+  }
+  const hue=bandHue(g,k,nB), a=Math.min(0.95,aMul*P.fireP*(0.6+0.4*jetGate));
+  const grad=ctx.createLinearGradient(pts[0].x,pts[0].y,pts[N].x,pts[N].y);
+  if(white){
+    grad.addColorStop(0,hsv(hue,0.40,1.0,a));
+    grad.addColorStop(0.35,hsv(hue,0.70,1.0,a*0.80));
+    grad.addColorStop(1,hsv(hue,0.20,1.0,a*0.06));
+  } else {
+    grad.addColorStop(0,hsv(hue,0.95,1.0,a));
+    grad.addColorStop(0.55,hsv(hue,1.0,0.95,a*0.72));
+    grad.addColorStop(1,hsv(hue,0.85,1.0,a*0.12));
+  }
+  ctx.fillStyle=grad;
+  ctx.beginPath();ctx.moveTo(left[0].x,left[0].y);
+  for(let s=1;s<=N;s++)ctx.lineTo(left[s].x,left[s].y);
+  for(let s=N;s>=0;s--)ctx.lineTo(right[s].x,right[s].y);
+  ctx.closePath();ctx.fill();
+}
+
+// 紫缝下喷火：锥面暗网格 + 多阵列 HSV 螺旋火带 + 环口白热 + 锥顶下喷（非直线马赫环）
+function drawSlotFire(){
+  if(!P.fire || P.fireP<=0.01) return;
+  ctx.globalCompositeOperation='lighter';
+  // (1) 锥面暗网格底（火带之间露出青灰细格）
+  for(let j=1;j<=9;j++){
+    const t=j/10;
+    ctx.strokeStyle='rgba(110,155,195,0.16)';ctx.lineWidth=0.6;ctx.beginPath();
+    for(let i=0;i<=56;i++){
+      const pr=project(coneSurf(i/56*TAU,t));
+      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.closePath();ctx.stroke();
+  }
+  for(let i=0;i<24;i++){
+    const th=i/24*TAU;
+    ctx.strokeStyle='rgba(110,155,195,0.12)';ctx.lineWidth=0.6;ctx.beginPath();
+    for(let s=0;s<=10;s++){
+      const pr=project(coneSurf(th,s/10));
+      s?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+  }
+  // (2) 多阵列 HSV 螺旋火带：主阵列（g=0）由内壁黄扭带的紫缝交点连续延伸，次阵列品紫/青绿细丝点缀
+  const sets=Math.max(1,Math.min(3,Math.round(P.bandSets)));
+  const cross=(P.flameOn && P.flame) ? coneSlotCrossings() : [];
+  for(let g=0;g<sets;g++){
+    const nB = g===0 ? (cross.length || P.bandN) : Math.max(4, Math.round(P.bandN*0.40));
+    const wBase = (g===0 ? 4.2*(P.flameWidth/0.5) : 1.4-0.15*(g-1)) * (0.78+0.22*P.fireP);
+    const aBase = (g===0 ? 0.56 : 0.18-0.03*(g-1));
+    for(let k=0;k<nB;k++){
+      ctx.globalCompositeOperation='lighter';
+      bandRibbon(g,k,nB,wBase*1.5,0.025*aBase,false);
+      ctx.globalCompositeOperation='source-over';   // 主带正常混合：多阵列重叠不再加白
+      bandRibbon(g,k,nB,wBase*0.85,0.48*aBase,false);
+      bandRibbon(g,k,nB,wBase*0.26,(g===0?0.34:0.16)*aBase,true);
+    }
+  }
+  // (3) 环口白热连续高光弧（按波锋接近度调亮）
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  for(let i=0;i<72;i++){
+    const th0=i/72*TAU, th1=(i+1)/72*TAU;
+    const dAng=Math.abs(((th0-phase*P.waveDir+Math.PI)%TAU)-Math.PI);
+    const hot=0.30+0.70*(1-dAng/Math.PI);
+    const a=project(torus(th0,Math.PI)), b=project(torus(th1,Math.PI));
+    ctx.strokeStyle=hsv(32+18*hot,0.45,1.0,Math.min(0.92,(0.40+0.48*hot)*P.fireP));
+    ctx.lineWidth=1.8+1.6*hot;
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
+  // (4) 锥顶下喷火：向下火核 → 末端向外侧上卷，喂入最外层大回流涡环（无直线马赫盘）
+  const ap=coneApex();
+  const cTop=project({x:0,y:ap.y,z:0}), cBot=project({x:0,y:ap.y-0.28,z:0});
+  const fgrad=ctx.createLinearGradient(cTop.x,cTop.y,cBot.x,cBot.y);
+  fgrad.addColorStop(0,hsv(40,0.50,1.0,0.42*P.fireP));
+  fgrad.addColorStop(0.6,hsv(24,0.95,1.0,0.20*P.fireP));
+  fgrad.addColorStop(1,hsv(18,0.95,0.9,0.0));
+  ctx.strokeStyle=fgrad; ctx.lineWidth=Math.max(3,cTop.sc*0.13); ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(cTop.x,cTop.y);ctx.lineTo(cBot.x,cBot.y);ctx.stroke();
+  const Lout=(P.nest && P.nestN>=2) ? nestLayer(P.nestN-1) : null;
+  for(let i=0;i<8;i++){
+    const th=i/8*TAU + tGlobal*0.10, hue=20+28*(i/8)+P.hueShift;
+    const A={x:0.02*Math.cos(th), y:ap.y-0.02, z:0.02*Math.sin(th)};
+    const B={x:0.08*Math.cos(th), y:ap.y-0.30, z:0.08*Math.sin(th)};
+    const C=Lout ? ringPoint(Lout,th,-Math.PI/2)
+                 : {x:0.20*Math.cos(th+0.35), y:ap.y-0.34, z:0.20*Math.sin(th+0.35)};
+    ctx.strokeStyle=hsv(hue,0.92,1.0,Math.min(0.45,(0.20+0.12*P.fireP)));
+    ctx.lineWidth=1.8+0.5*P.fireP;
+    ctx.beginPath();
+    for(let s=0;s<=14;s++){
+      const pr=project(quadBez(A,B,C,s/14));
+      s?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    }
+    ctx.stroke();
+  }
+  // (5) 锥侧青绿卷吸微粒
+  for(let i=0;i<54;i++){
+    const th=i/54*TAU + tGlobal*0.18, t=(tGlobal*0.14+i/54)%1;
+    const rr=P.coneR*(1-t)+0.12+0.08*Math.sin(i*2.3);
+    const pr=project({x:rr*Math.cos(th),y:SLOT_Y-P.coneL*t-0.05,z:rr*Math.sin(th)});
+    ctx.fillStyle=hsv(178,0.85,0.95,0.42*(1-t));
+    ctx.beginPath();ctx.arc(pr.x,pr.y,Math.max(0.7,pr.sc*0.006),0,TAU);ctx.fill();
+  }
+  if(P.nest && P.nestN>=2) drawNestStrands();
+  ctx.globalCompositeOperation='source-over';
+}
+
+// ============ 螺旋火焰带（沿导流片螺旋路径的 3D 发光带）============
+// 关键修正：火焰不再躺在赤道面上，而是沿螺旋导流片的同一条路径 v(u) 走，
+// 因此会像蓝色粒子那样在管截面上上下扭转缠绕 —— 真正 3D，而非平面扁环。
+// 中心线取环面上随 u 螺旋变化的截面角 v（与 bladeV 同源），再沿截面法向铺开带宽。
+function flameCenterV(u, thOff, arms, tw){
+  // 与蓝色粒子/导流片同源：v(u)=π+sin(u·twist·手性 + 相位)·1.15，多臂叠加相位差
+  return Math.PI + Math.sin(u*P.twist*P.bladeTwist + thOff)*1.15;
+}
+function flamePoint(u, thOff, arms, tw, lateral, width){
+  const v = flameCenterV(u, thOff, arms, tw);
+  const c = torus(u, v);
+  // 截面局部坐标：沿 u 的切向 & 截面经线方向，铺出椭圆截面（长轴随弧长扭转）
+  const cu=Math.cos(u), su=Math.sin(u);
+  const cv=Math.cos(v), sv=Math.sin(v);
+  // 环向切向
+  const tu={x:-su, y:0, z:cu};
+  // 截面经线方向（dv）
+  const dv={x:r*(-sv)*cu, y:r*cv, z:r*(-sv)*su};
+  const L=Math.hypot(dv.x,dv.y,dv.z)||1; dv.x/=L;dv.y/=L;dv.z/=L;
+  // 椭圆长轴在 (tu,dv) 平面内随 u 扭转
+  const a = u*tw*0.5 + thOff;            // 扭转角
+  const ex={x:tu.x*Math.cos(a)+dv.x*Math.sin(a), y:tu.y*Math.cos(a)+dv.y*Math.sin(a), z:tu.z*Math.cos(a)+dv.z*Math.sin(a)};
+  const w = lateral*width*r*0.5;
+  return {x:c.x+ex.x*w, y:c.y+ex.y*w, z:c.z+ex.z*w};
+}
+function flameArm(thOff, arms, tw, width, intensity){
+  const NU=90, NW=8, grid=[];
+  for(let i=0;i<=NU;i++){
+    const u=i/NU*TAU, row=[];
+    for(let j=0;j<=NW;j++){
+      row.push(project(flamePoint(u,thOff,arms,tw,(j/NW*2-1),width)));
+    }
+    grid.push(row);
+  }
+  const quads=[];
+  for(let i=0;i<NU;i++) for(let j=0;j<NW;j++){
+    const a=grid[i][j],b=grid[i][j+1],c=grid[i+1][j+1],d=grid[i+1][j];
+    quads.push({z:(a.z+b.z+c.z+d.z)/4,a,b,c,d});
+  }
+  quads.sort((m,n)=>m.z-n.z);
+  for(const q of quads){
+    const r=(255*Math.min(1,intensity+0.3))|0;
+    const g=(150*intensity+80)|0;
+    const bv=(70*intensity+50)|0;
+    ctx.fillStyle=`rgba(${r},${Math.min(255,g)},${Math.min(255,bv)},${(0.09+0.15*intensity).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(q.a.x,q.a.y);ctx.lineTo(q.b.x,q.b.y);
+    ctx.lineTo(q.c.x,q.c.y);ctx.lineTo(q.d.x,q.d.y);
+    ctx.closePath();ctx.fill();
+  }
+}
+function drawFlames(dt){
+  if(!P.flameOn) return;
+  const N=Math.max(1,Math.round(P.flameArms));
+  const baseInt=Math.min(1,0.35+0.65*(P.feedP*P.slotP)*(0.5+0.5*jetGate));
+  ctx.globalCompositeOperation='source-over';   // 非叠加：与锥面黄带交接处不白爆，保留金黄扭带质感
+  for(let k=0;k<N;k++){
+    const thOff=k/N*TAU;
+    // 每条臂的受热随爆震波扫过而脉动
+    const dAng=Math.abs(((thOff - phase*P.waveDir + Math.PI)%TAU)-Math.PI);
+    const near=1-dAng/Math.PI;
+    const inten=baseInt*(0.45+0.55*near)*(0.6+0.4*coh);
+    flameArm(thOff, N, P.flameTwist, P.flameWidth, inten);
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+
+// ============ 喷注标记 ============
+function drawInjectors(){
+  ctx.fillStyle='rgba(92,141,255,0.9)';
+  for(let i=0;i<28;i++){
+    const u=i/28*TAU, v=Math.PI+0.9;
+    const p=project(torus(u,v));
+    ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1,p.sc*0.008),0,TAU);ctx.fill();
+  }
+}
+
+// ============ 展开诊断图 ============
+const film=document.getElementById('film'), fctx=film.getContext('2d');
+let filmImg=null;
+function initFilm(){film.width=film.clientWidth||film.width;filmImg=fctx.createImageData(film.width,film.height);}
+function pushFilmRow(){
+  const ws=waveAngles();
+  const w=film.width,h=film.height;
+  // 上移一行
+  const d=filmImg.data;
+  d.copyWithin(0, w*4, h*4*w);
+  // 写底部新行
+  for(let x=0;x<w;x++){
+    const u=x/w*TAU;
+    const inten=waveIntensity(u);
+    const idx=((h-1)*w+x)*4;
+    d[idx]  =20+inten*235;
+    d[idx+1]=30+inten*140;
+    d[idx+2]=60+inten*40;
+    d[idx+3]=255;
+  }
+  fctx.putImageData(filmImg,0,0);
+}
+
+// ============ 主循环 ============
+let last=0, acc=0;
+function loop(ts){
+  if(!P.paused){
+    const dt=Math.min(0.05,(ts-last)/1000||0.016); last=ts;
+    updateSpinModel(dt);
+    updateVortex(dt);
+    updateWaveSelect(dt);
+    updatePQEmergence();
+    // 失稳时波速略微下降（有效波前马赫数被削弱）
+    const velScale=(0.9+0.1*coh)*(spinSign()<0? 1+0.05*Math.abs(P.swirl)*coh : 1-0.04*Math.abs(P.swirl));
+    phase=(phase + P.wspd*1.6*dt*velScale)%TAU;
+    tGlobal+=dt;
+    draw();
+    acc+=dt; if(acc>0.03){pushFilmRow();acc=0;}
+    updateStats();
+  } else {last=ts;}
+  requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // ---- 结构线层（几何骨架，先画）----
+  if(P.showTorus) drawTorus();
+  if(P.canopy)    drawUpperCanopy();
+  if(P.cut) drawCut();
+  if(P.cone)   drawCone();
+  if(P.slot)   drawSlot();
+  if(P.vort)   drawVortexOutline();
+  // ---- 能量 / 流动层（叠加发光，后画）----
+  if(P.slot && P.jet)      drawJet(0.016);
+  if(P.flameOn && P.flame) drawFlames(0.016);
+  if(P.vort)               drawVortex(0.016);
+  if(P.fire)               drawSlotFire();          // 紫缝下喷火（HSV 螺旋火带阵列）
+  if(P.nest)               drawNestedVortices();    // 俄罗斯套娃式多级环套环涡环
+  if(P.part)               drawParts(0.016);
+  if(P.blade)              drawBlades();
+  if(P.mob)                drawMobius();
+  if(P.inj)                drawInjectors();
+}
+function drawCut(){ // 简单剖面遮罩示意
+  ctx.fillStyle='rgba(7,11,24,0.55)';
+  ctx.fillRect(0,0,W,H*0.5);
+}
+
+// ============ (p,q) 自组织涌现 ============
+// p ← 爆震波数（环向缠绕）; q ← 旋流缠绕数（导流片/入流切向/旋流强度）; 手性 ← 反旋符号
+let pqEmerg={p:2,q:1,dir:1};
+function updatePQEmergence(){
+  const S=spinSign();
+  const p=Math.max(1,Math.round(P.waves));
+  // 旋流缠绕：导流片扭转 + 入流切向度 + 旋流强度共同决定截面缠绕圈数
+  let q=Math.round(1 + Math.abs(P.twist)*0.45 + (1-Math.abs(Math.cos(P.inletAng*Math.PI/180)))*2.2 + Math.abs(P.swirl)*0.35);
+  q=Math.max(1,Math.min(12,q));
+  // 入口奇偶对称性约束：偶数入口压制奇数 q
+  const N=Math.max(1,Math.round(P.inletN));
+  if(N%2===0 && q%2===1) q=Math.max(1,q-1);
+  if(N%2===1 && Math.abs(P.swirl)>1.4) q=Math.min(12,q+ (q%2===0?1:0));
+  pqEmerg={p, q, dir:S<0?-1:1};
+  if(P.autoPQ){ P.mobP=p; P.mobQ=q; P.mobDir=S<0?-1:1; }
+}
+
+// ============ 数据显示 ============
+function updateStats(){
+  const S=spinSign(), a=Math.abs(P.swirl);
+  const vel=(1800*P.wspd*(0.9+0.1*coh)).toFixed(0);
+  // 等效波频 ≈ 波速 / 周长，周长=2πR
+  const freq=(P.wspd*1800*(0.9+0.1*coh)/(TAU*R)/1000).toFixed(1);
+  document.getElementById('sVel').textContent=vel;
+  document.getElementById('sFreq').textContent=freq;
+  document.getElementById('sPgr').textContent=((1.3+waveAvg()*0.6)*(S<0?1+0.08*a:1-0.06*a)).toFixed(2)+'×';
+  document.getElementById('sThrust').textContent=(thrust>=1?'+':'')+((thrust-1)*100).toFixed(1)+'%';
+  const st=coh>0.75?['稳定','#7CFC9A']:(coh>0.45?['临界·多波竞争','#ffd24a']:['失稳·趋于熄爆','#ff6a5a']);
+  const stEl=document.getElementById('sStab');
+  stEl.textContent=st[0]; stEl.style.color=st[1];
+  // 外涡环：环量由 updateVortex 动态积分得到（建立 vs 耗散）
+  document.getElementById('sVort').textContent=Gamma.toFixed(2)+' Γ';
+  document.getElementById('sWrap').textContent=wrapRatio().toFixed(0)+'%';
+  const Nn=Math.max(1,Math.round(P.inletN));
+  document.getElementById('sOpen').textContent=`${Math.round(jetGate*Nn)}/${Nn}`;
+  const seqEff = (P.injMode==='seq'||P.injMode==='counter')?1.15:(P.injMode==='sync')?0.9:(P.injMode==='alt')?0.8:0.6;
+  document.getElementById('sSeqEff').textContent=(seqEff*100).toFixed(0)+'%';
+  document.getElementById('sMode').textContent=(P.waves===1?'单波':P.waves+'波')+(S<0?'·反旋':'·同旋')+(P.autoWave?'·自组织':'');
+
+  // 旋流配置判定说明
+  const dirName=P.waveDir>0?'顺时针':'逆时针';
+  const twName =P.bladeTwist>0?'顺时针':'逆时针';
+  const info=document.getElementById('swirlInfo');
+  if(S<0){
+    info.style.color='#9ff0b0';
+    info.innerHTML=`波向 <b>${dirName}</b> × 导流片 <b>${twName}</b> → <b>反旋</b>：波前相对速度叠加，爆震强度与压比↑；
+      反旋强度过大会抬升壁面热流与剪切，波系反而破碎。`;
+  } else {
+    info.style.color='#ffb4a8';
+    info.innerHTML=`波向 <b>${dirName}</b> × 导流片 <b>${twName}</b> → <b>同旋</b>：波前相对速度被抵消，爆震减弱、易掉出稳定窗口；
+      优点是热负荷与振动低、寿命更友好。`;
+  }
+  // 失稳告警
+  const wEl=document.getElementById('modeWarn');
+  if(coh<0.45) wEl.innerHTML='⚠ 波锋已无法自持：爆震退化为弱燃烧，推力与压比急剧下降（对应实验中的"熄爆"）。';
+  else if(coh<0.75) wEl.innerHTML='⚠ 波系进入多波竞争状态：波锋出现抖动与模态跳变，展开图上斜纹开始碎裂。';
+  else wEl.innerHTML='';
+
+  const seqTxt={
+    sync:'同步喷射：所有入口同时开闭，瞬时冲击强但间歇期涡环失喂、脉动大',
+    seq:'顺序追波：喷射前沿跟随爆震波同向旋转，持续喂入涡环，环量建立最平稳',
+    counter:'反向追波：喷射前沿与爆震波反向，剪切最强、掺混好但环量建立效率略低',
+    alt:'交替喷射：相邻入口错相，脉动小但单入口动量不足',
+    rand:'随机相位：无相干注入，涡量互相抵消，环量最难建立'
+  }[P.injMode];
+  const si=document.getElementById('seqInfo');
+  si.innerHTML=`<b>${seqTxt}</b>；占空比 ${P.duty.toFixed(2)}（当前 ${(jetGate*100).toFixed(0)}% 入口在喷），
+    波锁强度 ${P.injSync.toFixed(2)}（1=完全随爆震波触发）。`;
+  si.style.color = jetGate>0.05 ? '#9ff0b0' : '#ffb4a8';
+
+  const fi=document.getElementById('fluidInfo');
+  if(P.autoWave) fi.innerHTML+=`<br>波数自组织：当前负荷下稳定波数 = <b>${waveTarget}</b>（等效比 ${P.phi.toFixed(2)}、背压 ${P.ambP.toFixed(1)}×）。`;
+  const fa=document.getElementById('flameInfo');
+  fa.innerHTML=`偏心度 <b>${P.ecc.toFixed(2)}</b> → 螺旋臂向一侧收拢（${P.flameArms|0} 臂），
+    截面为<b>椭圆</b>且长轴沿弧长<b>扭转</b>（扭转 ${P.flameTwist.toFixed(1)}），
+    受热强度随爆震波扫过脉动，当前 ${(Math.min(1,0.35+0.65*(P.feedP*P.slotP)*(0.5+0.5*jetGate))*(0.6+0.4*coh)*100).toFixed(0)}%。`;
+  const pi=document.getElementById('pqInfo');
+  if(pi) pi.innerHTML = P.autoPQ
+    ? `自组织涌现：<b>(${pqEmerg.p}, ${pqEmerg.q})</b>，手性 ${pqEmerg.dir<0?'反旋':'同旋'} ← 波数 ${P.waves} 定 p，旋流/入流切向定 q${(Math.max(1,Math.round(P.inletN))%2===0?'（偶数入口压制奇数 q）':'（奇数入口允许奇数 q）')}。`
+    : `手动模式：(${P.mobP}, ${P.mobQ})。`;
+  fi.innerHTML=`γ=${P.gamma.toFixed(2)} → 膨胀做功能力 ${(gammaFactor()*100).toFixed(0)}%；
+    背压 ${P.ambP.toFixed(1)}× → 膨胀/卷吸系数 ${ambFactor().toFixed(2)}；
+    涡量耗散 ${P.swirlDecay.toFixed(2)}、掺混 ${P.viscosity.toFixed(2)} 共同决定环量能否累积到稳态。`;
+
+  const ia=P.inletAng*Math.PI/180;      // 入流切入角（弧度）
+  const ii=document.getElementById('inletInfo');
+  const topFactor=Math.max(0,Math.sin(-P.inletPsi));
+  ii.innerHTML=`${P.inletN|0} 个入口绕中心轴<b>圆周阵列</b>分布在涡环顶面（位置相位 ${P.inletPsi.toFixed(2)} rad，${
+    topFactor>0.95?'正处于截面正顶':(topFactor>0.5?'偏离正顶':'已接近侧面，注入效率下降')}）；
+    入流切入角 <b>${P.inletAng}°</b> → 环量建立效率 <b>${(Math.max(0,Math.cos(ia))*100).toFixed(0)}%</b>
+    （0°=纯切向最优，90°=径直冲入、涡量相互抵消）；入口数越多，环量注入越均匀。`;
+
+  // 奇偶对称性说明
+  const Nn2=Math.max(1,Math.round(P.inletN));
+  const parEl=document.getElementById('parInfo');
+  if(parEl){
+    parEl.innerHTML = (Nn2%2===1)
+      ? `入口数 <b>${Nn2}（奇数）</b>：无正对配对，对径对称被打破 → 注入存在净方位不平衡，
+         自发选定一个净转向，利于<b>单侧莫比乌斯</b>结构涌现，环量建立更干净（+12%）。`
+      : `入口数 <b>${Nn2}（偶数）</b>：入口正对成对，对径射流相位相反、部分抵消 →
+         环量略低（−6%）但<b>力平衡、振动小</b>，q 倾向于收敛到偶数。`;
+  }
+  const g=gcd(Math.abs(P.mobP),Math.abs(P.mobQ));
+  const cross=(P.mobP*P.mobQ); // 与导流片交叉次数的定性度量
+  const disp = P.autoPQ ? emergentPQ() : {p:P.mobP, q:P.mobQ, dir:P.mobDir};
+  document.getElementById('mobInfo').innerHTML=
+    (P.autoPQ?`✨ <b>自动涌现</b>（由波数+旋流+奇偶自组织）：`:`手调：`)+
+    `当前 (${disp.p}, ${Math.abs(disp.q)})：环向绕 <b>${disp.p}</b> 圈、截面绕 <b>${Math.abs(disp.q)}</b> 圈后闭合，`+
+    (gcd(Math.abs(disp.p),Math.abs(disp.q))===1?`为<b>单条闭合曲线</b>（类莫比乌斯单侧结构）。`:`因 gcd=${gcd(Math.abs(disp.p),Math.abs(disp.q))}，退化为多条独立闭环，不是单侧结构。`);
+}
+function waveAvg(){let s=0,n=36;for(let i=0;i<n;i++)s+=waveIntensity(i/n*TAU);return s/n;}
+
+// ============ 交互 ============
+let dragging=false,lx=0,ly=0;
+cv.addEventListener('mousedown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;});
+window.addEventListener('mousemove',e=>{if(!dragging)return;camYaw+=(e.clientX-lx)*0.006;camTilt+=(e.clientY-ly)*0.006;camTilt=Math.max(-1.5,Math.min(0.2,camTilt));lx=e.clientX;ly=e.clientY;});
+window.addEventListener('mouseup',()=>dragging=false);
+cv.addEventListener('wheel',e=>{e.preventDefault();camDist*=(e.deltaY>0?1.08:0.92);camDist=Math.max(2.2,Math.min(14,camDist));},{passive:false});
+// 触摸
+cv.addEventListener('touchstart',e=>{dragging=true;lx=e.touches[0].clientX;ly=e.touches[0].clientY;},{passive:true});
+cv.addEventListener('touchmove',e=>{if(!dragging)return;camYaw+=(e.touches[0].clientX-lx)*0.006;camTilt+=(e.touches[0].clientY-ly)*0.006;camTilt=Math.max(-1.5,Math.min(0.2,camTilt));lx=e.touches[0].clientX;ly=e.touches[0].clientY;},{passive:true});
+cv.addEventListener('touchend',()=>dragging=false);
+
+function bindRange(id,key,fmt,after){
+  const el=document.getElementById(id),v=document.getElementById(id+'V');
+  const upd=()=>{P[key]=parseFloat(el.value);v.textContent=fmt?fmt(P[key]):P[key];if(after)after();};
+  el.addEventListener('input',upd);upd();
+}
+bindRange('waves','waves');
+bindRange('wspd','wspd',x=>x.toFixed(1)+'×');
+bindRange('wsharp','wsharp',x=>x.toFixed(1));
+// 调任何导流片参数都自动点亮导流片图层，杜绝「滑条有数值但 3D 无变化」的死参数
+function ensureBladeLayer(){
+  if(P.blade) return;
+  P.blade=true;
+  const el=document.getElementById('tBlade'); if(el) el.checked=true;
+}
+bindRange('blades','blades',null,ensureBladeLayer);
+bindRange('twist','twist',x=>x.toFixed(1),ensureBladeLayer);
+bindRange('bladeArc','bladeArc',x=>Math.round(x*100)+'% 节距',ensureBladeLayer);
+bindRange('swirl','swirl',x=>x.toFixed(1)+'×');
+bindRange('coneL','coneL',x=>x.toFixed(1));
+bindRange('coneR','coneR',x=>x.toFixed(2));
+bindRange('slotP','slotP',x=>x.toFixed(1)+'×');
+bindRange('vortS','vortS',x=>x.toFixed(1)+'×');
+bindRange('vortR','vortR',x=>x.toFixed(2));
+bindRange('inN','inletN',x=>String(x|0));
+bindRange('inPsi','inletPsi',x=>x.toFixed(2));
+bindRange('inAng','inletAng',x=>x.toFixed(0)+'°');
+bindRange('duty','duty',x=>x.toFixed(2));
+bindRange('injSync','injSync',x=>x.toFixed(2));
+bindRange('feedP','feedP',x=>x.toFixed(1)+'×');
+bindRange('gamma','gamma',x=>x.toFixed(2));
+bindRange('ambP','ambP',x=>x.toFixed(1)+'×');
+bindRange('swirlDecay','swirlDecay',x=>x.toFixed(2));
+bindRange('viscosity','viscosity',x=>x.toFixed(2));
+bindRange('phi','phi',x=>x.toFixed(2));
+bindRange('autoWaveN','autoWave',x=>x>0.5?'开':'关');
+bindRange('flameOn','flameOn',x=>x>0.5?'开':'关');
+bindRange('ecc','ecc',x=>x.toFixed(2));
+bindRange('flameArms','flameArms',x=>String(x|0));
+bindRange('flameTwist','flameTwist',x=>x.toFixed(1));
+bindRange('flameWidth','flameWidth',x=>x.toFixed(2));
+bindRange('flow','flow',x=>x.toFixed(1)+'×');
+bindRange('spin','spin',x=>x.toFixed(2));
+bindRange('autoPQ','autoPQ',x=>x>0.5?'开':'关');
+bindRange('mobP','mobP',x=>String(x|0));
+bindRange('mobQ','mobQ',x=>String(x|0));
+function updateNestInfo(){
+  const el=document.getElementById('nestInfo');
+  if(!el)return;
+  if(P.nestN<=1){el.innerHTML='仅原涡环（大环/中环未开启）';return;}
+  const c=nestContainment(), minMargin=Math.min(...c.map(x=>x.margin));
+  el.innerHTML=`当前 <b>${P.nestN} 层</b>严格嵌套：小环 ⊂ 中环 ⊂ 大环；子午截面判据 dist+a<sub>内</sub>+gap ≤ a<sub>外</sub>，`
+    +`最小嵌套余量 <b>${minMargin.toFixed(3)}</b>（>0 即完整包住），相邻层反向环量；`
+    +`第 ${P.nestN} 层自锥顶下喷绕外返回第一环涡环顶上，构成闭合大回流。`;
+}
+function updateBandInfo(){
+  const el=document.getElementById('bandInfo');
+  if(!el)return;
+  const cols=P.hueSpan<0.05?'纯金橙':(P.bandSets>=3?'金橙 / 品紫 / 青绿 三套 HSV 阵列':(P.bandSets===2?'金橙 / 品紫 双套 HSV 阵列':'金橙 HSV 阵列'));
+  el.innerHTML=`${cols} × 每组 ${P.bandN} 条，色相偏移 ${P.hueShift}°；每条火带沿锥面螺旋下行并三重发光。`;
+}
+bindRange('fireP','fireP',x=>x.toFixed(1)+'×',updateNestInfo);
+bindRange('nestN','nestN',x=>String(x|0)+' 层',()=>{fitCam();updateNestInfo();});
+bindRange('nestSpread','nestSpread',x=>x.toFixed(2),()=>{fitCam();updateNestInfo();});
+bindRange('bandSets','bandSets',x=>String(x|0)+' 组',updateBandInfo);
+bindRange('bandN','bandN',x=>String(x|0),updateBandInfo);
+bindRange('bandTwist','bandTwist',x=>x.toFixed(2));
+bindRange('hueSpan','hueSpan',x=>Math.round(x*100)+'%',updateBandInfo);
+bindRange('hueShift','hueShift',x=>x.toFixed(0)+'°',updateBandInfo);
+function setRange(id,val,fmt){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.value=String(val);
+  const v=document.getElementById(id+'V'); if(v&&fmt)v.textContent=fmt(val);
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function setChk(id,val){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.checked=!!val; el.dispatchEvent(new Event('change'));
+}
+
+function bindChk(id,key){const el=document.getElementById(id);if(!el)return;const u=()=>P[key]=el.checked;el.addEventListener('change',u);u();}
+bindChk('tMob','mob');bindChk('tBlade','blade');bindChk('tPart','part');bindChk('tCut','cut');
+bindChk('tCone','cone');bindChk('tSlot','slot');bindChk('tVort','vort');bindChk('tCanopy','canopy');
+bindChk('tTorus','showTorus');bindChk('tFlame','flame');bindChk('tJet','jet');bindChk('tInj','inj');
+bindChk('tFire','fire');bindChk('tNest','nest');
+
+document.getElementById('btnPause').addEventListener('click',function(){
+  P.paused=!P.paused;this.textContent=P.paused?'▶ 播放':'⏸ 暂停';if(!P.paused)last=performance.now();
+});
+function syncAutoPQ(){
+  document.getElementById('btnAutoPQ').classList.toggle('on',!!P.autoPQ);
+  document.getElementById('btnAutoPQ').textContent=P.autoPQ?'✨ (p,q) 自动涌现':'(p,q) 手动';
+  document.getElementById('autoPQ').value=P.autoPQ?1:0;
+  document.getElementById('autoPQV').textContent=P.autoPQ?'开':'关';
+}
+document.getElementById('btnAutoPQ').addEventListener('click',function(){
+  P.autoPQ=!P.autoPQ; syncAutoPQ();
+});
+['mobP','mobQ'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{
+  P.autoPQ=false; syncAutoPQ();
+}));
+document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{
+  P.injMode=b.dataset.m;
+  document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on', x.dataset.m===P.injMode));
+}));
+// ---- 图层预设：只留结构线 / 全开能量层 ----
+const LAYER_CHKS=['tTorus','tCone','tSlot','tVort','tCanopy','tFire','tNest','tFlame','tPart','tJet','tBlade','tMob','tInj'];
+function setLayers(map){
+  LAYER_CHKS.forEach(id=>{
+    if(!(id in map)) return;
+    const el=document.getElementById(id);
+    el.checked=map[id];
+    el.dispatchEvent(new Event('change'));
+  });
+  document.getElementById('btnStruct').classList.toggle('on', !map.tFlame && !map.tPart && !map.tJet && !map.tFire && !map.tNest);
+  document.getElementById('btnAllFlow').classList.toggle('on', map.tFlame && map.tPart && map.tJet && map.tFire && map.tNest);
+}
+document.getElementById('btnStruct').addEventListener('click',()=>{
+  setLayers({tTorus:1,tCone:1,tSlot:1,tVort:1,tCanopy:1, tFire:0,tNest:0,tFlame:0,tPart:0,tJet:0,tBlade:0,tMob:0,tInj:0});
+});
+document.getElementById('btnAllFlow').addEventListener('click',()=>{
+  setLayers({tTorus:1,tCone:1,tSlot:1,tVort:1,tCanopy:1, tFire:1,tNest:1,tFlame:1,tPart:1,tJet:1,tBlade:1,tMob:1,tInj:1});
+});
+document.getElementById('btnOptAng').addEventListener('click',function(){
+  // 最优切入角：使入流方向与锥面下洗方向夹角最小（动量损失最小、环量建立最快）
+  P.inletAng=optimalAngle();
+  document.getElementById('inAng').value=P.inletAng;
+  document.getElementById('inAngV').textContent=P.inletAng+'°';
+  this.classList.add('on');
+});
+document.getElementById('btnTopIn').addEventListener('click',function(){
+  P.inletPsi=-Math.PI/2;   // 涡环截面正顶
+  document.getElementById('inPsi').value=P.inletPsi;
+  document.getElementById('inPsiV').textContent=P.inletPsi.toFixed(2);
+});
+document.getElementById('btnReset').addEventListener('click',()=>{camTilt=-0.20;camYaw=0.0;fitCam();});
+// ---- 旋流方向按钮 ----
+const bCW=document.getElementById('dirCW'), bCCW=document.getElementById('dirCCW');
+function syncDirBtns(){
+  // 按钮表示"导流片扭转方向"，与当前 waveDir 组合后显示实际是反旋还是同旋
+  bCW.classList.toggle('on', P.bladeTwist>0);
+  bCCW.classList.toggle('on', P.bladeTwist<0);
+  bCW.textContent  = P.waveDir>0 ? '顺时针扭转（同旋）' : '顺时针扭转（反旋）';
+  bCCW.textContent = P.waveDir>0 ? '逆时针扭转（反旋）' : '逆时针扭转（同旋）';
+}
+bCW.addEventListener('click',()=>{P.bladeTwist=Math.abs(P.bladeTwist)||1;syncDirBtns();});
+bCCW.addEventListener('click',()=>{P.bladeTwist=-Math.abs(P.bladeTwist)||-1;syncDirBtns();});
+document.getElementById('dirFlip').addEventListener('click',()=>{P.waveDir*=-1;syncDirBtns();});
+syncDirBtns();
+
+document.getElementById('btnPreset').addEventListener('click',function(){
+  // 单波 + 反旋（爆震波传播方向与螺旋方向相反），对应视频中的最优工况
+  P.waves=1; P.waveDir=1; P.bladeTwist=-1; P.swirl=1.6;
+  document.getElementById('waves').value=1;document.getElementById('wavesV').textContent='1';
+  document.getElementById('swirl').value=1.6;document.getElementById('swirlV').textContent='1.6×';
+  syncDirBtns(); this.classList.add('on');
+});
+document.querySelectorAll('.pq').forEach(b=>b.addEventListener('click',()=>{
+  P.autoPQ=false; syncAutoPQ();
+  P.mobP=+b.dataset.p; P.mobQ=+b.dataset.q;
+  document.getElementById('mobP').value=P.mobP; document.getElementById('mobPV').textContent=P.mobP;
+  document.getElementById('mobQ').value=P.mobQ; document.getElementById('mobQV').textContent=P.mobQ;
+}));
+document.getElementById('btnNest').addEventListener('click',function(){
+  setRange('fireP',1.4,x=>x.toFixed(1)+'×');
+  setRange('nestN',12,x=>String(x|0)+' 层');
+  setRange('nestSpread',1.0,x=>x.toFixed(2));
+  setChk('tFire',true); setChk('tNest',true); setChk('tSlot',true); setChk('tCone',true); setChk('tVort',true);
+  fitCam(); this.classList.add('on');
+});
+document.getElementById('btnAesthetic').addEventListener('click',function(){
+  setRange('bandSets',3,x=>String(x|0)+' 组');
+  setRange('bandN',12,x=>String(x|0));
+  setRange('bandTwist',1.35,x=>x.toFixed(2));
+  setRange('hueSpan',1,x=>Math.round(x*100)+'%');
+  setRange('hueShift',0,x=>x.toFixed(0)+'°');
+  setRange('fireP',1.2,x=>x.toFixed(1)+'×');
+  setRange('nestN',12,x=>String(x|0)+' 层');
+  setChk('tFire',true); setChk('tNest',true); setChk('tFlame',true); setChk('tVort',true);
+  setChk('tCanopy',true); setChk('tSlot',true); setChk('tCone',true);
+  fitCam(); this.classList.add('on');
+});
+
+// ============ 初始化 ============
+function init(){sizeScene();initParts();initJet();initVort();initFilm();fitCam();updateNestInfo();updateBandInfo();last=performance.now();requestAnimationFrame(loop);}
+window.addEventListener('resize',()=>{sizeScene();initFilm();});
+init();
+</script>
+</body>
+</html>
