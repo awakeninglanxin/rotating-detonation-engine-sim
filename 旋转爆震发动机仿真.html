@@ -91,8 +91,10 @@
       <div class="row"><label>波旋转速度</label><input id="wspd" type="range" min="0.2" max="3" step="0.05" value="1"><span class="val" id="wspdV">1.0×</span></div>
       <div class="row"><label>波锋锐度</label><input id="wsharp" type="range" min="0.4" max="3" step="0.1" value="1.4"><span class="val" id="wsharpV">1.4</span></div>
       <div class="row"><label>纽带阵列数量</label><input id="blades" type="range" min="0" max="24" step="1" value="12"><span class="val" id="bladesV">12</span></div>
-      <div class="row"><label>纽带片段扭转</label><input id="twist" type="range" min="-3" max="3" step="0.1" value="1.3"><span class="val" id="twistV">1.3</span></div>
-      <div class="row"><label>纽带片段弧长</label><input id="bladeArc" type="range" min="0.05" max="0.93" step="0.02" value="0.81"><span class="val" id="bladeArcV">81% 节距</span></div>
+      <div class="row"><label>纽带跨壁幅度</label><input id="twist" type="range" min="-3" max="3" step="0.1" value="0"><span class="val" id="twistV">0.0</span></div>
+      <div class="row"><label>纽带片段弧长</label><input id="bladeArc" type="range" min="0.05" max="0.93" step="0.02" value="0.61"><span class="val" id="bladeArcV">61% 节距</span></div>
+      <div class="row"><label>纽带截面起点</label><input id="vStart" type="range" min="0" max="360" step="2" value="0"><span class="val" id="vStartV">0°</span></div>
+      <div class="row"><label>纽带截面终点</label><input id="vEnd" type="range" min="0" max="360" step="2" value="90"><span class="val" id="vEndV">90°</span></div>
 
       <h3 style="margin-top:10px">旋流配置（纽带片段扭转方向）</h3>
       <div class="btns" style="margin-top:2px">
@@ -177,7 +179,7 @@
       <div class="row"><label>火焰显示</label><input id="flameOn" type="range" min="0" max="1" step="1" value="1"><span class="val" id="flameOnV">开</span></div>
       <div class="row"><label>偏心度</label><input id="ecc" type="range" min="0" max="0.85" step="0.02" value="0.42"><span class="val" id="eccV">0.42</span></div>
       <div class="row"><label>螺旋臂数</label><input id="flameArms" type="range" min="1" max="12" step="1" value="5"><span class="val" id="flameArmsV">5</span></div>
-      <div class="row"><label>扭转强度</label><input id="flameTwist" type="range" min="0" max="6" step="0.1" value="2.4"><span class="val" id="flameTwistV">2.4</span></div>
+      <div class="row"><label>纽带半扭转角</label><input id="flameTwist" type="range" min="0" max="6" step="0.1" value="2.4"><span class="val" id="flameTwistV">180°</span></div>
       <div class="row"><label>火焰宽度</label><input id="flameWidth" type="range" min="0.1" max="1" step="0.05" value="0.5"><span class="val" id="flameWidthV">0.50</span></div>
       <div class="note" id="flameInfo" style="font-size:11px;margin-top:4px"></div>
       <div class="row"><label>轴向流速</label><input id="flow" type="range" min="0" max="2" step="0.05" value="0.8"><span class="val" id="flowV">0.8×</span></div>
@@ -244,7 +246,7 @@
       <div class="note" id="modeWarn" style="font-size:11.5px;margin-top:6px;color:#ffb4a8"></div>
 
       <div class="note">
-        <b>读图说明：</b>暖色亮带是沿环向旋转的爆震波锋；<b>黄色扭带</b>沿原涡环内壁螺旋缠绕（默认开启，可在图层中开关）；<b>圆周阵列纽带片段</b>取内环壁红箭头位置的一段，绕环中轴旋转阵列 12 个（数量、弧长、扭转均可调），与锥面黄带在紫缝处 C¹ 连续相接。
+        <b>读图说明：</b>暖色亮带是沿环向旋转的爆震波锋；<b>黄色扭带</b>沿原涡环内壁螺旋缠绕（默认开启，可在图层中开关）；<b>圆周阵列纽带片段</b>取内环壁一段做<b>首尾 180° 半扭转的叶片</b>（从上内壁翻到下内壁，不是贴壁平带），绕环中轴旋转阵列 12 个；数量、弧长、管截面起点/终点（0°~360° 绝对角：0°外侧赤道 / 90°管顶 / 180°紫缝内侧 / 270°管底，默认 0°→90°）、跨壁幅度与半扭转角均可调；越出环管表面的面积自动隐藏。
         <b>紫色缝出口</b>（排气）与<b>青绿圆周阵列入气口</b>（进气）为两个独立图层，可各自显隐；入气口支持正顶 / 上斜 / 内上 / 紫缝同层四种位置模式，以及数量、开口宽度、切入角与喷注时序。
         贴内壁的青绿涡带与涡环核心、入口同源（r = R−r+vortR），不再脱离内壁。
         高温燃气从内壁<b>紫色赤道缝</b>沿中心锥面向下喷火，汇集到锥顶后折转向下、在下方卷吸上卷，
@@ -285,6 +287,7 @@ function rotY(p,a){const c=Math.cos(a),s=Math.sin(a);return{x:p.x*c+p.z*s,y:p.y,
 // 环面建在 xz 平面、以 y 轴为对称轴（与锥体/涡环/喷流的"y 轴竖直"约定一致）。
 // 这样环的内赤道（最小半径 R-r 处，v=π）与锥底面同轴同心，缝孔才能径向向内落到锥面。
 const R=1.0, r=0.34;            // 环半径 / 管半径
+const HELIX_TWIST=1.3;          // 连续黄扭带/唯象模型的固定螺旋扭转（与阵列纽带的「跨壁幅度」滑条解耦）
 function torus(u,v){
   const cu=Math.cos(u),su=Math.sin(u),cv=Math.cos(v),sv=Math.sin(v);
   return {x:(R+r*cv)*cu, y:r*sv, z:(R+r*cv)*su};
@@ -310,7 +313,7 @@ const P={
   // ---- ① 爆震波核心 ----
   waves:2, wspd:1, wsharp:1.4,
   // ---- ② 螺旋导流片 / 旋流 ----
-  blades:12, twist:1.3, bladeArc:0.81, flow:0.8, spin:0.3,
+  blades:12, twist:0, bladeArc:0.61, vStart:0, vEnd:90, flow:0.8, spin:0.3,
   waveDir:1, bladeTwist:-1, swirl:1.6,     // waveDir=波转向, bladeTwist=导流片手性
   // ---- ③ 赤道缝 / 中心锥 / 外涡环 ----
   coneL:1.3, coneR:0.66, coneAng:38, slotW:0.30, slotP:1.0, vortS:0.9, vortR:0.30,
@@ -403,7 +406,7 @@ function waveIntensity(u){
 }
 
 // 螺旋导流片的 v(u)（扭转手性由 bladeTwist 决定）
-function bladeV(u,off){ return Math.PI + Math.sin(u*P.twist*P.bladeTwist + off)*1.15; }
+function bladeV(u,off){ return Math.PI + Math.sin(u*HELIX_TWIST*P.bladeTwist + off)*1.15; }
 
 // ============ 旋流 → 稳定性 / 推力 模型（示意性唯象模型，非 CFD） ============
 let coh=1, thrust=1, jitter=0;
@@ -505,59 +508,91 @@ function drawTorus(){
   }
 }
 
-// ============ 圆周阵列纽带片段（内环壁，红箭头所指位置的一段绕环中轴旋转阵列）============
-// 与 bladeV / flameCenterV 同源的内环壁螺旋轨迹 v(t)=π+sin(t·P.twist·P.bladeTwist)·1.15：
-// 取其中一段 t∈[0, arc]，按 u0=b/N·TAU 绕环中轴【刚体旋转阵列】N=P.blades 个（默认 12，可调）。
-// 每个片段画成宽幅扭转的金黄纽带（扭转椭圆截面 + 高光亮脊 + 细青蓝金属导流边），
-// 不再是细蓝弧；arc=P.bladeArc·TAU/N（占单片节距比例），任意阵列数都严格不搭接。
-function ribbonPoint(t, u0, lateral, width){
-  const u = u0 + t;
-  const v = bladeV(t, 0);          // 局部弧长 t 与阵列序号无关 ⇒ 严格刚体旋转阵列
+// ============ 圆周阵列 180° 半扭转叶片纽带（内环壁，截面起点/终点可调）============
+// 不是贴在内壁表面的平带：沿片段 s∈[0,1]，中心线从截面起点 v0 走到终点 v1
+// (v(s)=v0+(v1−v0)·s；默认 254°→106° 即由上内壁跨赤道翻到下内壁)，
+// 同时带宽方向绕中心线切向 T 做严格 180° 半扭转 (W(s)=B·cos(α)+N·sin(α), α=π·s)，
+// 首尾宽度方向相对局部无扭转标架相反，像一片叶子首尾扭转 180°。
+// 局部参数与阵列序号 b 无关，按 u0=b/N·TAU 绕环中轴刚体旋转阵列 N=P.blades 个（默认 12，可调）。
+function ribbonFrame(s, u0, arc, v0, v1, twistAngle){
+  const u = u0 + arc*s;
+  const v = v0 + (v1-v0)*s;
+  const dvds = v1-v0;
   const c = torus(u, v);
   const cu=Math.cos(u), su=Math.sin(u), cv=Math.cos(v), sv=Math.sin(v);
-  const tu={x:-su, y:0, z:cu};
-  const dvRaw={x:r*(-sv)*cu, y:r*cv, z:r*(-sv)*su};
-  const L=Math.hypot(dvRaw.x,dvRaw.y,dvRaw.z)||1;
-  const dv={x:dvRaw.x/L, y:dvRaw.y/L, z:dvRaw.z/L};
-  const a = t*P.flameTwist*0.5;    // 扭转角沿片段弧长变化，所有阵列片段完全一致
-  const ex={x:tu.x*Math.cos(a)+dv.x*Math.sin(a), y:tu.y*Math.cos(a)+dv.y*Math.sin(a), z:tu.z*Math.cos(a)+dv.z*Math.sin(a)};
-  const w = lateral*width*r*0.5;
-  return {x:c.x+ex.x*w, y:c.y+ex.y*w, z:c.z+ex.z*w};
+  const dv={x:-sv*cu, y:cv, z:-sv*su};                 // 截面经线单位切向
+  const Tu={x:(R+r*cv)*(-su), y:0, z:(R+r*cv)*cu};     // ∂torus/∂u
+  const Tv={x:r*dv.x, y:r*dv.y, z:r*dv.z};             // ∂torus/∂v
+  let T={x:arc*Tu.x+dvds*Tv.x, y:arc*Tu.y+dvds*Tv.y, z:arc*Tu.z+dvds*Tv.z};
+  const TL=Math.hypot(T.x,T.y,T.z)||1; T={x:T.x/TL,y:T.y/TL,z:T.z/TL};
+  const N={x:cv*cu, y:sv, z:cv*su};                    // 环面外法线（⊥ Tu、Tv、T）
+  // B = T × N：切平面内与中心线正交的方向（s=0 时带宽平贴壁面）
+  let B={x:T.y*N.z-T.z*N.y, y:T.z*N.x-T.x*N.z, z:T.x*N.y-T.y*N.x};
+  const BL=Math.hypot(B.x,B.y,B.z)||1; B={x:B.x/BL,y:B.y/BL,z:B.z/BL};
+  const a = twistAngle*s;                              // 0 → π：相对局部标架首尾恰好 180° 半扭转
+  const W={x:B.x*Math.cos(a)+N.x*Math.sin(a),
+           y:B.y*Math.cos(a)+N.y*Math.sin(a),
+           z:B.z*Math.cos(a)+N.z*Math.sin(a)};
+  return {c,T,N,B,W,u,v};
+}
+function ribbonPoint(s, u0, arc, v0, v1, twistAngle, lateral, width){
+  const f=ribbonFrame(s,u0,arc,v0,v1,twistAngle);
+  const leaf=0.16+0.84*Math.pow(Math.sin(Math.PI*s),0.55);   // 叶片形：两端收窄、中段最宽
+  const w=lateral*width*leaf*r*0.5;
+  return {x:f.c.x+f.W.x*w, y:f.c.y+f.W.y*w, z:f.c.z+f.W.z*w};
 }
 function drawBlades(){
   if(!P.blade||P.blades<1)return;
   const N=Math.max(1,Math.round(P.blades));
   const arc=Math.max(0.04,Math.min(0.95,P.bladeArc))*TAU/N;
-  const NU=Math.max(12,Math.ceil(arc*42)), NW=6;
-  const width=0.42+0.35*P.flameWidth;
+  // 起点/终点为管截面绝对角 v（0°=外侧赤道、90°=管顶、180°=紫缝内侧赤道、270°=管底），
+  // 覆盖靠环中心的内侧内壁与靠外侧的外侧壁；「纽带跨壁幅度」P.twist 为整体截面偏移（每 1.0 → 18°，默认 0）。
+  const shift=P.twist*18*Math.PI/180;
+  const v0=P.vStart*Math.PI/180 + shift;
+  const v1=P.vEnd*Math.PI/180 + shift;
+  const twistAngle=Math.PI*(P.flameTwist/2.4);   // 默认 flameTwist=2.4 ⇒ 180° 半扭转
+  const NU=24, NW=6, width=0.62+0.38*P.flameWidth;
+  // 导流金属片不得伸出环管表面：只以 ξ²+η²≤r²（ξ=ρ−R, η=y）硬裁，
+  // 越出管体表面的片元隐藏；内侧内壁与外侧内壁均可自由布置（不限制 ξ≤0）。
+  const innerOK=wp=>{const xi=Math.hypot(wp.x,wp.z)-R, eta=wp.y;
+    return xi*xi+eta*eta<=(r*1.02)*(r*1.02);};
   const quads=[], spines=[];
   for(let b=0;b<N;b++){
     const u0=b/N*TAU, grid=[];
     for(let i=0;i<=NU;i++){
-      const s=i/NU, t=arc*s, taper=0.68+0.32*Math.sin(Math.PI*s);
-      const row=[];
-      for(let j=0;j<=NW;j++) row.push(project(ribbonPoint(t,u0,(j/NW*2-1),width*taper)));
+      const s=i/NU, row=[];
+      for(let j=0;j<=NW;j++){
+        const wp=ribbonPoint(s,u0,arc,v0,v1,twistAngle,(j/NW*2-1),width);
+        row.push({...project(wp),ok:innerOK(wp)});
+      }
       grid.push(row);
       const mid=grid[i][NW>>1];
-      spines.push({z:mid.z,p:mid,taper,s});
+      if(mid.ok) spines.push({z:mid.z,p:mid,s});
     }
     for(let i=0;i<NU;i++)for(let j=0;j<NW;j++){
       const a=grid[i][j],bb=grid[i][j+1],c=grid[i+1][j+1],d=grid[i+1][j];
-      quads.push({z:(a.z+bb.z+c.z+d.z)/4,a,b:bb,c,d});
+      if(!(a.ok&&bb.ok&&c.ok&&d.ok)) continue;   // 越出环内壁的片元直接隐藏
+      // 带宽方向越朝向镜头（|W_rot.z|→1）越接近侧立，压暗以显出 180° 翻面
+      const f=ribbonFrame((i+0.5)/NU,u0,arc,v0,v1,twistAngle);
+      const wr=rotY(rotX(f.W,camTilt),camYaw);
+      const edge=Math.abs(wr.z);
+      quads.push({z:(a.z+bb.z+c.z+d.z)/4,a,b:bb,c,d,shade:1-0.42*edge,alpha:0.52+0.24*(1-edge)});
     }
   }
   ctx.globalCompositeOperation='source-over';
   quads.sort((m,n)=>m.z-n.z);
   for(const q of quads){
-    ctx.fillStyle='rgba(255,224,132,0.62)';
+    const rr=Math.min(255,(255*q.shade)|0), gg=Math.min(255,(224*q.shade)|0), bb=Math.min(255,(132*q.shade)|0);
+    ctx.fillStyle=`rgba(${rr},${gg},${bb},${q.alpha.toFixed(3)})`;
     ctx.beginPath();ctx.moveTo(q.a.x,q.a.y);ctx.lineTo(q.b.x,q.b.y);ctx.lineTo(q.c.x,q.c.y);ctx.lineTo(q.d.x,q.d.y);
     ctx.closePath();ctx.fill();
   }
   spines.sort((m,n)=>m.z-n.z);
   for(const sp of spines){
     if(sp.s<=0||sp.s>=1)continue;
-    ctx.fillStyle=`rgba(255,248,206,${(0.72*sp.taper).toFixed(3)})`;
-    ctx.beginPath();ctx.arc(sp.p.x,sp.p.y,Math.max(0.9,sp.p.sc*0.0055*sp.taper),0,TAU);ctx.fill();
+    const leaf=Math.pow(Math.sin(Math.PI*sp.s),0.55);
+    ctx.fillStyle=`rgba(255,248,206,${(0.68*leaf).toFixed(3)})`;
+    ctx.beginPath();ctx.arc(sp.p.x,sp.p.y,Math.max(0.75,sp.p.sc*0.0046*leaf),0,TAU);ctx.fill();
   }
   ctx.globalCompositeOperation='source-over';
 }
@@ -654,7 +689,7 @@ function drawParts(dt){
   const inner=Math.PI, S=spinSign();
   ctx.fillStyle='rgba(120,220,255,0.85)';
   for(const p of parts){
-    const target=inner+Math.sin(p.u*P.twist*P.bladeTwist)*1.15; // 沿导流片方向
+    const target=inner+Math.sin(p.u*HELIX_TWIST*P.bladeTwist)*1.15; // 沿导流片方向
     // 环向前进：波锋推动 + 导流片施加的周向旋流分量（反旋时与波同向叠加）
     const boost=1+waveIntensity(p.u)*2.2;
     const swirl=P.flow*0.5*p.sp*(S<0? P.swirl*0.55 : -P.swirl*0.25);
@@ -1284,7 +1319,7 @@ function drawNestStrands(){
 // 内壁黄扭带 v(u)=π+A·sin(κu+φ_k) 与紫色出口缝（v=π, r=R−r=coneBaseR）的交点
 // 与 drawFlames 共用同一 A/κ/N：锥面黄带从这些交点出发，切线斜率 dθ/dy 连续 → 丝滑衔接
 function flameSlotCrossings(){
-  const A=1.15, kap=P.twist*P.bladeTwist, N=Math.max(1,Math.round(P.flameArms));
+  const A=1.15, kap=HELIX_TWIST*P.bladeTwist, N=Math.max(1,Math.round(P.flameArms));
   if(Math.abs(kap)<1e-4) return [];
   const period=Math.PI/Math.abs(kap), out=[];
   for(let k=0;k<N;k++){
@@ -1448,7 +1483,7 @@ function drawSlotFire(){
 // 中心线取环面上随 u 螺旋变化的截面角 v（与 bladeV 同源），再沿截面法向铺开带宽。
 function flameCenterV(u, thOff, arms, tw){
   // 与蓝色粒子/导流片同源：v(u)=π+sin(u·twist·手性 + 相位)·1.15，多臂叠加相位差
-  return Math.PI + Math.sin(u*P.twist*P.bladeTwist + thOff)*1.15;
+  return Math.PI + Math.sin(u*HELIX_TWIST*P.bladeTwist + thOff)*1.15;
 }
 function flamePoint(u, thOff, arms, tw, lateral, width){
   const v = flameCenterV(u, thOff, arms, tw);
@@ -1600,7 +1635,7 @@ function updatePQEmergence(){
   const S=spinSign();
   const p=Math.max(1,Math.round(P.waves));
   // 旋流缠绕：导流片扭转 + 入流切向度 + 旋流强度共同决定截面缠绕圈数
-  let q=Math.round(1 + Math.abs(P.twist)*0.45 + (1-Math.abs(Math.cos(P.inletAng*Math.PI/180)))*2.2 + Math.abs(P.swirl)*0.35);
+  let q=Math.round(1 + Math.abs(HELIX_TWIST)*0.45 + (1-Math.abs(Math.cos(P.inletAng*Math.PI/180)))*2.2 + Math.abs(P.swirl)*0.35);
   q=Math.max(1,Math.min(12,q));
   // 入口奇偶对称性约束：偶数入口压制奇数 q
   const N=Math.max(1,Math.round(P.inletN));
@@ -1739,6 +1774,8 @@ function ensureInletLayer(){
 bindRange('blades','blades',null,ensureBladeLayer);
 bindRange('twist','twist',x=>x.toFixed(1),ensureBladeLayer);
 bindRange('bladeArc','bladeArc',x=>Math.round(x*100)+'% 节距',ensureBladeLayer);
+bindRange('vStart','vStart',x=>Math.round(x)+'°',ensureBladeLayer);
+bindRange('vEnd','vEnd',x=>Math.round(x)+'°',ensureBladeLayer);
 bindRange('swirl','swirl',x=>x.toFixed(1)+'×');
 bindRange('coneL','coneL',x=>x.toFixed(1));
 bindRange('coneR','coneR',x=>x.toFixed(2));
@@ -1761,7 +1798,7 @@ bindRange('autoWaveN','autoWave',x=>x>0.5?'开':'关');
 bindRange('flameOn','flameOn',x=>x>0.5?'开':'关');
 bindRange('ecc','ecc',x=>x.toFixed(2));
 bindRange('flameArms','flameArms',x=>String(x|0));
-bindRange('flameTwist','flameTwist',x=>x.toFixed(1));
+bindRange('flameTwist','flameTwist',x=>Math.round(x/2.4*180)+'°',ensureBladeLayer);
 bindRange('flameWidth','flameWidth',x=>x.toFixed(2));
 bindRange('flow','flow',x=>x.toFixed(1)+'×');
 bindRange('spin','spin',x=>x.toFixed(2));
