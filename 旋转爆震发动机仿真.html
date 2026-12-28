@@ -260,11 +260,11 @@
       <div class="btns toggles" style="margin-top:6px">
         <label><input type="checkbox" id="tFire" checked> 紫缝下喷火</label>
         <label><input type="checkbox" id="tNest" checked> 套娃多级涡环</label>
-        <label><input type="checkbox" id="tFlame" checked> 黄色扭带（偏心火焰带）</label>
-        <label><input type="checkbox" id="tPart"> 气流粒子</label>
-        <label><input type="checkbox" id="tJet"> 缝口喷流</label>
+        <label><input type="checkbox" id="tFlame"> 黄色扭带（偏心火焰带）</label>
+        <label><input type="checkbox" id="tPart" checked> 气流粒子</label>
+        <label><input type="checkbox" id="tJet" checked> 缝口喷流</label>
         <label><input type="checkbox" id="tBlade" checked> 圆周阵列纽带片段</label>
-        <label><input type="checkbox" id="tMob"> 莫比乌斯迹线</label>
+        <label><input type="checkbox" id="tMob" checked> 莫比乌斯迹线</label>
         <label><input type="checkbox" id="tInj"> 喷注标记</label>
       </div>
       <div class="btns">
@@ -367,7 +367,7 @@ function fitCam(){
   camYOff=(topY+botY)/2;
   const halfY=(topY-botY)/2;
   const dW=2.4*Math.min(W,H)*maxR/(0.52*W), dH=2.4*Math.min(W,H)*halfY/(0.52*H);
-  camDist=Math.max(4.8, Math.min(24, Math.max(dW,dH)));
+  camDist=Math.max(4.8, Math.min(28, Math.max(dW,dH)));
 }
 let phase=0, tGlobal=0;
 
@@ -400,9 +400,9 @@ const P={
   flameOn:true, ecc:0.42, flameArms:5, flameTwist:2.4, flameWidth:0.5,
   // ---- ⑨ 莫比乌斯迹线 ----
   mobP:2, mobQ:1, mobDir:1, autoPQ:true,
-  mob:false, blade:true, part:false, cut:false, paused:false,
-  cone:true, slot:true, vort:true, flame:true, jet:false, inj:false, showTorus:true, seqMark:true,
-  fire:true, nest:true, nestFill:false   // 套娃柔光曲面默认关（左上角「套娃曲面」手动开），流畅优先
+  mob:true, blade:true, part:true, cut:false, paused:false,
+  cone:true, slot:true, vort:true, flame:false, jet:true, inj:false, showTorus:true, seqMark:true,
+  fire:true, nest:true, nestFill:false, nestStrands:false   // 套娃柔光曲面与内壁旋转彩色丝线默认关（丝线多余，曲面可手动开），流畅优先
 };
 // 几何：赤道缝高度 / 中心锥顶点
 const SLOT_Y = 0;                        // 内壁赤道面（环面赤道 y=0），缝沿整圈开设
@@ -1238,17 +1238,20 @@ function drawNestedVortices(){
       ctx.closePath();ctx.stroke();
     }
     // 各层涡环内壁（phi≈π，朝向中心轴一侧）的螺旋流丝：
-    // 实体导流片只装在第一环硬件内壁；外层是流体涡环，用螺旋涡量丝表达同样的旋流卷吸，手性随层反号
-    ctx.strokeStyle=`rgba(${Math.min(255,col[0]+25)},${Math.min(255,col[1]+25)},${Math.min(255,col[2]+25)},${Math.min(0.72,(0.28+0.26*inten)*fade).toFixed(3)})`;
-    ctx.lineWidth=0.9+0.45*fade;
-    ctx.beginPath();
-    for(let i=0;i<=NR;i++){
-      const th=i/NR*TAU;
-      const phi=Math.PI + L.dir*0.55*Math.sin(th*(1.0+1.2*Math.min(1,Gamma))+vortSpin*1.4+k*0.7);
-      const pr=project(ringPoint(L,th,phi));
-      i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+    // 老师判定中央旋转彩色丝线多余 ⇒ 默认关闭（保留代码作可选增量，不占控件）。
+    // 12 层套娃同心轮廓与子午截面圆照常绘制，中央不再堆彩色旋转丝线团。
+    if(P.nestStrands){
+      ctx.strokeStyle=`rgba(${Math.min(255,col[0]+25)},${Math.min(255,col[1]+25)},${Math.min(255,col[2]+25)},${Math.min(0.72,(0.28+0.26*inten)*fade).toFixed(3)})`;
+      ctx.lineWidth=0.9+0.45*fade;
+      ctx.beginPath();
+      for(let i=0;i<=NR;i++){
+        const th=i/NR*TAU;
+        const phi=Math.PI + L.dir*0.55*Math.sin(th*(1.0+1.2*Math.min(1,Gamma))+vortSpin*1.4+k*0.7);
+        const pr=project(ringPoint(L,th,phi));
+        i?ctx.lineTo(pr.x,pr.y):ctx.moveTo(pr.x,pr.y);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
     // 只标中环与最外层（避免 12 层文字重叠）
     if(k===1 || k===P.nestN-1){
       const tag=project(ringPoint(L,2.65,0));
@@ -1812,7 +1815,10 @@ let dragging=false,lx=0,ly=0;
 cv.addEventListener('mousedown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;});
 window.addEventListener('mousemove',e=>{if(!dragging)return;camYaw+=(e.clientX-lx)*0.006;camTilt+=(e.clientY-ly)*0.006;camTilt=Math.max(-1.5,Math.min(0.2,camTilt));lx=e.clientX;ly=e.clientY;});
 window.addEventListener('mouseup',()=>dragging=false);
-cv.addEventListener('wheel',e=>{e.preventDefault();camDist*=(e.deltaY>0?1.08:0.92);camDist=Math.max(2.2,Math.min(14,camDist));},{passive:false});
+// 缩放边界按原 [2.2, 14] 向两侧各扩 2 倍 → [1.1, 28]；上界 28 > fitCam 默认 15.14，
+// 避免打开页面后向下滚第一格就被旧上界 14 强行拉回、出现「向下滚被限制」。
+const ZOOM_MIN=1.1, ZOOM_MAX=28;
+cv.addEventListener('wheel',e=>{e.preventDefault();camDist*=(e.deltaY>0?1.08:0.92);camDist=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,camDist));},{passive:false});
 // 触摸
 cv.addEventListener('touchstart',e=>{dragging=true;lx=e.touches[0].clientX;ly=e.touches[0].clientY;},{passive:true});
 cv.addEventListener('touchmove',e=>{if(!dragging)return;camYaw+=(e.touches[0].clientX-lx)*0.006;camTilt+=(e.touches[0].clientY-ly)*0.006;camTilt=Math.max(-1.5,Math.min(0.2,camTilt));lx=e.touches[0].clientX;ly=e.touches[0].clientY;},{passive:true});
