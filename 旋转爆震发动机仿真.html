@@ -2072,8 +2072,10 @@ document.getElementById('btnAesthetic').addEventListener('click',function(){
 // ============ 一键调优：同源唯象代理模型 + 确定性坐标下降（A6 声明目标/约束/可行域）============
 // 所有公式均直接复用页面既有的 updateSpinModel / updateVortex / updateStats，不自创物理；
 // 只优化进入这些公式的参数，避免引入死维度（A29③）。
+// blades（圆周阵列纽带数量）不入 OPT_SPACE：proxyMetrics 仅在 blades<1 时惩罚相干，
+// 候选全 ≥6 ⇒ 它是死维度（A29③），且绑定 ensureBladeLayer 会污染老师的图层显隐。
 const OPT_SPACE={
-  waves:[1,2,3,4], swirl:[0.8,1.2,1.6,1.9,2.4], blades:[6,9,12,15],
+  waves:[1,2,3,4], swirl:[0.8,1.2,1.6,1.9,2.4],
   slotP:[0.7,1.0,1.3,1.6], vortS:[0.7,0.9,1.2,1.6], feedP:[0.7,1.0,1.3],
   inletN:[7,9,11,12,15,17], inletPsi:[-1.57,-1.20,-1.90,-2.36],
   inletAng:[10,20,32,45], duty:[0.35,0.55,0.75],
@@ -2169,7 +2171,7 @@ function optimizeGoal(goal){
 }
 const OPT_CTRL=[
   ['waves','waves',x=>String(x|0)], ['swirl','swirl',x=>x.toFixed(1)+'×'],
-  ['blades','blades',x=>String(x|0)], ['slotP','slotP',x=>x.toFixed(1)+'×'],
+  ['slotP','slotP',x=>x.toFixed(1)+'×'],
   ['vortS','vortS',x=>x.toFixed(1)+'×'], ['feedP','feedP',x=>x.toFixed(1)+'×'],
   ['inN','inletN',x=>String(x|0)], ['inPsi','inletPsi',x=>x.toFixed(2)],
   ['inArc','inArc',x=>Math.round(x*100)+'% 节距'], ['inAng','inletAng',x=>x.toFixed(0)+'°'],
@@ -2177,7 +2179,10 @@ const OPT_CTRL=[
   ['swirlDecay','swirlDecay',x=>x.toFixed(2)], ['viscosity','viscosity',x=>x.toFixed(2)]
 ];
 function applyOptCfg(c){
+  // 一键调优只改物理/代理参数，绝不改变老师手设的图层显隐（含 ensureBladeLayer 副作用）
+  const bladeLayer=P.blade, bladeChk=document.getElementById('tBlade')?.checked;
   for(const [id,key,fmt] of OPT_CTRL) setRange(id,c[key],fmt);
+  P.blade=bladeLayer; const bladeEl=document.getElementById('tBlade'); if(bladeEl) bladeEl.checked=!!bladeChk;
   P.injMode=c.injMode;
   document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on',x.dataset.m===P.injMode));
   P.waveDir=c.waveDir; P.bladeTwist=c.bladeTwist; syncDirBtns();
